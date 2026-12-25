@@ -1,71 +1,30 @@
 import { useState, Suspense, useEffect, useCallback, lazy, useRef } from 'react';
-import { Canvas, useThree, useLoader } from '@react-three/fiber';
-import { Preload, useTexture } from '@react-three/drei';
-import * as THREE from 'three';
+import { Canvas, useThree } from '@react-three/fiber';
 
-import Preloader from './components/dom/Preloader';
+
 import PaperTransition from './components/dom/PaperTransition';
 import { AudioProvider, useAudio } from './context/AudioManager';
-import { initAudio, switchSectionAudio, unlockAudio } from './utils/audioManager';
+import { initAudio, setMuted, switchSectionAudio, unlockAudio } from './utils/audioManager';
 import { PerformanceProvider, usePerformance } from './context/PerformanceContext';
 import { SceneProvider, useScene } from './context/SceneContext';
 import NavigationUI from './components/ui/NavigationUI';
 import GlobalOverlay from './components/ui/GlobalOverlay';
 import ScreenReaderOverlay from './components/ui/ScreenReaderOverlay';
 import { useDocumentMeta } from './hooks/useDocumentMeta';
+import { queueTextureUploads } from './utils/gpu/prepare';
 import RotatePhonePrompt from './components/ui/RotatePhonePrompt';
+import { isTouchDevice } from './utils/deviceDetect';
+import PhoneSharpness from './utils/gpu/PhoneSharpness';
 
 // Lazy load the heavy 3D experience
 const Experience = lazy(() => import('./components/canvas/Experience'));
 
 import './styles/main.scss';
 
-import {
-  ENTRANCE_TEXTURES,
-  CORRIDOR_TEXTURES,
-  UI_TEXTURES,
-  PRELOAD_ALL,
-  PRELOAD_LOADER,
-  ABOUT_TEXTURES,
-  IMAGE_ASSETS,
-  filterTexturesByDevice
-} from './config/texturePreloadList';
-import { TextureLoader } from 'three';
-
-// Standard Browser-level Image Preloader (for <img> tags)
-const preloadBrowserImage = (path) => {
-  if (typeof window === 'undefined') return;
-  const img = new Image();
-  img.src = path;
-};
-
-const isMobileDevice = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
-const isWeakCPU = typeof navigator !== 'undefined' && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4;
-const isLowRAM = typeof navigator !== 'undefined' && navigator.deviceMemory && navigator.deviceMemory <= 4;
-const isSmallScreen = typeof window !== 'undefined' && window.innerWidth < 768;
-const isLowEnd = isMobileDevice || isWeakCPU || isLowRAM || isSmallScreen;
-const supportsHover = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(hover: hover)').matches;
-
-// Trigger Three.js preloads at module level (as standard for Drei)
-if (isLowEnd) {
-  const CORE_TEXTURES = [...ENTRANCE_TEXTURES, ...CORRIDOR_TEXTURES, ...UI_TEXTURES, ...IMAGE_ASSETS];
-  const filteredCore = filterTexturesByDevice(CORE_TEXTURES, supportsHover);
-  const filteredAbout = filterTexturesByDevice(ABOUT_TEXTURES, supportsHover);
-
-  filteredCore.forEach(path => useTexture.preload(path));
-  filteredAbout.forEach(path => useLoader.preload(TextureLoader, path));
-} else {
-  const filteredAll = filterTexturesByDevice(PRELOAD_ALL, supportsHover);
-  const filteredLoader = filterTexturesByDevice(PRELOAD_LOADER, supportsHover);
-
-  filteredAll.forEach(path => useTexture.preload(path));
-  filteredLoader.forEach(path => useLoader.preload(TextureLoader, path));
-}
-
 // Helper component to handle section-based audio and global unlock
 const GlobalAudioEnabler = () => {
-  const { enableAudio } = useAudio();
-  const { currentRoom } = useScene();
+  const { enableAudio, isMuted } = useAudio();
+  const { currentRoom, exitRequested, hasEntered } = useScene();
 
   useEffect(() => {
     const handleInteraction = () => {
@@ -84,10 +43,17 @@ const GlobalAudioEnabler = () => {
     };
   }, [enableAudio]);
 
-  // Switch ambient audio / music whenever the user enters a different section or returns to the corridor
+  // Switch ambient audio / music whenever the user enters a different section or returns to the corridor.
+  // The garden has its own song; SakuraJourney hands over to the corridor's when the temple doors open.
   useEffect(() => {
-    switchSectionAudio(currentRoom);
-  }, [currentRoom]);
+    const room = exitRequested ? null : currentRoom;
+    switchSectionAudio(room ?? (hasEntered ? 'corridor' : 'entrance'));
+  }, [currentRoom, exitRequested, hasEntered]);
+
+  // One mute button for effects and music alike
+  useEffect(() => {
+    setMuted(isMuted);
+  }, [isMuted]);
 
   return null;
 };
@@ -107,9 +73,6 @@ function DocumentMetaBridge() {
   return null;
 }
 
-import ParallaxStudioBackground from './components/ui/ParallaxStudioBackground';
-import GalleryVideoBackground from './components/ui/GalleryVideoBackground';
-
 function ResponsiveCamera() {
   const { camera, size } = useThree();
   useEffect(() => {
@@ -125,70 +88,100 @@ function ResponsiveCamera() {
   return null;
 }
 
-const StudioIframe = ({ isVisible }) => {
-  const [render, setRender] = useState(isVisible);
+const PHONE = isTouchDevice();
+// The experience hums on deep bass drones; they would clash with the melody of the section's music
+const EXPERIENCE_DRONE_LEVEL = 0;
+// Prepare the first live frames during the corridor, then let WebGL sleep until entry.
+const StudioIframe = ({ isVisible, onCover, onReady }) => {
+  const [entering, setEntering] = useState(false);
+  const [ready, setReady] = useState(false);
   const iframeRef = useRef(null);
+  const visited = useRef(false);
+  const { isMuted, globalVolume } = useAudio();
+  const isSilent = isMuted || globalVolume === 0;
 
   useEffect(() => {
-    if (isVisible) setRender(true);
+    const start = () => {
+      setEntering(true);
+      // The same page serves every visit (loading it anew stalls the corridor), so begin again at its top
+      const scroll = visited.current && iframeRef.current.contentWindow.Global?.SCROLL;
+      if (scroll) {
+        scroll.reset();
+        scroll.y = 0;
+      }
+    };
+    window.addEventListener('studio-entering', start);
+    return () => window.removeEventListener('studio-entering', start);
+  }, []);
+
+  useEffect(() => {
+    if (!isVisible) return;
+    setEntering(false);
+    visited.current = true;
   }, [isVisible]);
 
-  const handleAnimationEnd = () => {
-    if (!isVisible) {
-      if (iframeRef.current) {
-        iframeRef.current.src = "about:blank";
-      }
-      setTimeout(() => setRender(false), 50);
+  useEffect(() => {
+    const frame = iframeRef.current;
+    const sync = () => {
+      const audio = frame.contentWindow?.AudioManager?.instance?.();
+      if (!audio?.ctx) return;
+      if (isVisible && !isSilent && audio.ctx.state === 'suspended') audio.ctx.resume();
+      audio.getEffectChain('drone')?.setGain(EXPERIENCE_DRONE_LEVEL, { smoothing: 0.3 });
+      audio.mute(isSilent || !isVisible, { duration: isVisible ? 100 : 0 });
+    };
+    sync();
+    if (ready && !isVisible) return;
+    const timer = setInterval(sync, 500);
+    return () => clearInterval(timer);
+  }, [ready, isVisible, isSilent]);
+
+  useEffect(() => { if (ready) onReady(); }, [ready, onReady]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const render = iframeRef.current.contentWindow.Render;
+    // Pausing at once leaves its last picture to fade out, and the whole GPU to the corridor
+    if (isVisible || entering) render.resume();
+    else render.pause();
+  }, [ready, isVisible, entering]);
+
+  const show = isVisible && ready;
+  useEffect(() => {
+    if (!show) {
+      onCover(false);
+      return;
     }
-  };
-
-  if (!render) return null;
-
+    const timer = setTimeout(() => onCover(true), 350);
+    return () => clearTimeout(timer);
+  }, [show, onCover]);
   return (
-    <>
-      <style>
-        {`
-          @keyframes studioFadeIn {
-            from { opacity: 0; transform: scale(1.02); }
-            to { opacity: 1; transform: scale(1); }
-          }
-          @keyframes studioFadeOut {
-            from { opacity: 1; transform: scale(1); }
-            to { opacity: 0; transform: scale(1.02); }
-          }
-        `}
-      </style>
-      <iframe
-        ref={iframeRef}
-        src="/nootturno-experience/index.html"
-        title="Studio Experience"
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: '100%',
-          height: '100dvh',
-          zIndex: 99,
-          border: 'none',
-          backgroundColor: '#000',
-          animation: `${isVisible ? 'studioFadeIn' : 'studioFadeOut'} 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards`,
-        }}
-        onAnimationEnd={handleAnimationEnd}
-        allow="autoplay; fullscreen"
-      />
-    </>
+    <iframe
+      ref={iframeRef}
+      src="/nootturno-experience/index.html?v=live-entry-5"
+      title="Animation experience"
+      onLoad={event => {
+        const win = event.currentTarget.contentWindow;
+        if (win.studioReady) setReady(true);
+        else win.addEventListener('studio-ready', () => setReady(true), { once: true });
+      }}
+      aria-hidden={!show}
+      tabIndex={show ? 0 : -1}
+      style={{
+        position: 'absolute', inset: 0, width: '100%', height: '100dvh',
+        zIndex: 99, border: 'none', opacity: show ? 1 : 0,
+        pointerEvents: show ? 'auto' : 'none',
+        transition: 'opacity 0.35s ease',
+      }}
+      allow="autoplay; fullscreen"
+    />
   );
 };
 
 function AppContent() {
-  const isSkipRequested = typeof window !== 'undefined' && (
-    window.location.search.includes('skipLoader') ||
-    sessionStorage.getItem('skipPreloader') === 'true'
-  );
-  const [isLoaded, setIsLoaded] = useState(isSkipRequested);
-  const [sceneReady, setSceneReady] = useState(false);
-  const { settings, downgradeTier, tier } = usePerformance();
-  const { currentRoom, exitRequested } = useScene();
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [studioCoversCanvas, setStudioCoversCanvas] = useState(false);
+  const { settings, tier } = usePerformance();
+  const { currentRoom, exitRequested, isTeleporting } = useScene();
 
   useEffect(() => {
     initAudio();
@@ -196,22 +189,48 @@ function AppContent() {
 
   const handleSceneReady = useCallback(() => {
     requestAnimationFrame(() => {
-      setSceneReady(true);
+      setIsLoaded(true);
     });
   }, []);
 
-  const hasTransparentBackground = currentRoom === 'studio' || currentRoom === 'gallery';
+  // index.html opens with a still of the garden's first view; the living garden takes its place unnoticed
+  useEffect(() => {
+    const still = document.getElementById('garden-still');
+    if (!isLoaded || !still) return undefined;
+    still.classList.add('leaving');
+    const timer = setTimeout(() => still.remove(), 900);
+    return () => clearTimeout(timer);
+  }, [isLoaded]);
+
+  // the thin line on the still in index.html
+  const handleProgress = useCallback((share) => {
+    document.getElementById('garden-still')?.style.setProperty('--ready', share);
+  }, []);
+  const [studioReady, setStudioReady] = useState(false);
+  const handleStudioReady = useCallback(() => setStudioReady(true), []);
+  const [asking, setAsking] = useState(false);           // the prompt to turn the phone covers everything
+  // The studio page takes a second or two to start, on the same processor as everything else. A computer does that
+  // behind the still picture. A phone has enough to do by then: there it starts behind the prompt or on arrival.
+  const [studioStarted, setStudioStarted] = useState(!PHONE);
+  if (!studioStarted && (asking || currentRoom === 'studio')) setStudioStarted(true);
+  const [dpr, setDpr] = useState(settings.dpr);
+
+  const hasTransparentBackground = currentRoom === 'studio';
 
   return (
     <>
       <DocumentMetaBridge />
       <GlobalAudioEnabler />
       <div className="app">
-        <StudioIframe isVisible={currentRoom === 'studio' && !exitRequested} />
-        {currentRoom === 'gallery' && <GalleryVideoBackground />}
+        {studioStarted && (
+          <StudioIframe isVisible={currentRoom === 'studio' && !exitRequested} onCover={setStudioCoversCanvas} onReady={handleStudioReady} />
+        )}
         <div className="canvas-wrapper">
           <Canvas
+            frameloop={asking || (studioCoversCanvas && !exitRequested && !isTeleporting && currentRoom === 'studio') ? 'never' : 'always'}
             onCreated={({ gl }) => {
+              queueTextureUploads(gl);
+              gl.debug.checkShaderErrors = import.meta.env.DEV;   // asking the driver for errors makes the page wait for it
               gl.domElement.addEventListener('webglcontextlost', (e) => {
                 e.preventDefault();
               }, false);
@@ -225,24 +244,28 @@ function AppContent() {
             gl={{
               antialias: settings.antialias,
               alpha: true,
+              stencil: true, // rooms are masked to their doorway (RoomPortal)
               powerPreference: settings.powerPreference,
               localClippingEnabled: true
             }}
-            dpr={settings.dpr}
+            dpr={dpr}
             shadows={settings.shadows}
           >
             {!hasTransparentBackground && <color attach="background" args={['#fdf8e2']} />}
-            {!hasTransparentBackground && <fog attach="fog" args={['#fdf8e2', 15, 50]} />}
+            {/* Always present: adding or removing fog would recompile every shader and cause a hitch */}
+            <fog attach="fog" args={hasTransparentBackground ? ['#fdf8e2', 150, 1000] : ['#fdf8e2', 15, 50]} />
 
             <ResponsiveCamera />
+            {PHONE && <PhoneSharpness active={isLoaded && !asking} onChange={setDpr} />}
 
             <Suspense fallback={null}>
               <Experience
                 isLoaded={isLoaded}
                 onSceneReady={handleSceneReady}
+                onProgress={handleProgress}
+                studioReady={studioReady || !studioStarted}
                 performanceTier={tier}
               />
-              <Preload all />
             </Suspense>
           </Canvas>
         </div>
@@ -256,14 +279,8 @@ function AppContent() {
             <ScreenReaderOverlay />
           </>
         )}
-
-        {/* 2D Preloader */}
-        <Preloader
-          ready={sceneReady}
-          onComplete={() => setIsLoaded(true)}
-        />
       </div>
-      {currentRoom !== 'studio' && <RotatePhonePrompt />}
+      {currentRoom !== 'studio' && <RotatePhonePrompt onShown={setAsking} />}
     </>
   );
 }
@@ -271,10 +288,7 @@ function AppContent() {
 import { AchievementsProvider } from './context/AchievementsContext';
 
 export default function App() {
-  useEffect(() => {
-    const filteredImages = filterTexturesByDevice(IMAGE_ASSETS, supportsHover);
-    filteredImages.forEach(path => preloadBrowserImage(path));
-  }, []);
+
 
   return (
     <PerformanceProvider>

@@ -314,9 +314,11 @@ const ContentCard = ({ content, isOpen, onClose, isMobile }) => {
                         // Override styles for grid layout to be centered and wider
                         ...(content.layout === 'certificate_grid' ? {
                             // Make it centered and wide on desktop
-                            width: isMobile ? '95vw' : 'clamp(300px, 90vw, 1200px)',
-                            height: 'clamp(500px, 85vh, 900px)',
-                            maxHeight: '85vh',
+                            width: isMobile ? '95vw' : 'min(94vw, 1400px)',
+                            height: isMobile ? '85vh' : 'min(92vh, 1040px)',
+                            maxHeight: '92vh',
+                            padding: isMobile ? '1.4rem 0.9rem' : '1.5rem 2.2rem 1.6rem',
+                            gap: '0.4rem',
                             left: '50%',
                             top: '50%',
                             right: 'auto',
@@ -324,7 +326,7 @@ const ContentCard = ({ content, isOpen, onClose, isMobile }) => {
                             transform: isOpen ? 'translate(-50%, -50%)' : 'translate(-50%, 100%)',
                         } : {})
                     }}
-                    className="studio-paper-card"
+                    className={`studio-paper-card${content.layout === 'certificate_grid' ? ' is-wide' : ''}`}
                     onClick={(e) => e.stopPropagation()} // Prevent closing when clicking card
                 >
                     {/* SVG Border Overlay for Torn Paper */}
@@ -371,7 +373,7 @@ const ContentCard = ({ content, isOpen, onClose, isMobile }) => {
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'flex-start',
-                        marginBottom: content.frontTexture ? '0.5rem' : '1rem',
+                        marginBottom: content.layout === 'certificate_grid' ? '0.3rem' : content.frontTexture ? '0.5rem' : '1rem',
                         ...getStaggerStyle(100)
                     }}>
                         {!content.frontTexture && (
@@ -388,6 +390,7 @@ const ContentCard = ({ content, isOpen, onClose, isMobile }) => {
                                 <h2 style={{
                                     fontSize: '1.8rem',
                                     margin: 0,
+                                    color: '#1f1b2e',
                                     lineHeight: 1.1,
                                     fontWeight: 800,
                                     fontFamily: "'Rubik Scribble', cursive",
@@ -414,68 +417,23 @@ const ContentCard = ({ content, isOpen, onClose, isMobile }) => {
                         <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
                             <div
                                 ref={scrollContainerRef}
-                                className="awards-scroll-container"
-                                style={{
-                                    display: 'grid',
-                                    gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(280px, 1fr))',
-                                    alignContent: 'start',
-                                    height: '100%',
-                                    overflowY: 'auto',
-                                    overflowX: 'hidden',
-                                    gap: isMobile ? '1rem' : '2rem',
-                                    padding: isMobile ? '1rem 0.5rem 2rem 0.5rem' : '1rem 2rem 2rem 1rem',
-                                    ...getStaggerStyle(200)
-                                }}>
+                                className="awards-scroll-container certificate-grid"
+                                style={getStaggerStyle(200)}
+                            >
                                 {content.items?.map((item, index) => (
-                                    <div key={index} style={{
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        gap: '0.8rem',
-                                        backgroundColor: '#f9f9f9',
-                                        padding: '1rem',
-                                        border: '2px solid #1a1a1a',
-                                        boxShadow: '4px 4px 0px rgba(0,0,0,0.1)',
-                                        transition: 'transform 0.2s',
-                                        cursor: 'pointer',
-                                        borderRadius: '2px 255px 3px 255px / 255px 5px 225px 3px'
-                                    }}
-                                        onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-5px)'}
-                                        onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+                                    <button
+                                        key={index}
+                                        type="button"
+                                        className="certificate-card"
                                         onClick={() => window.open(item.url || content.url || '#', '_blank')}
                                     >
-                                        <div style={{
-                                            position: 'relative',
-                                            width: '100%',
-                                            paddingBottom: '141%', // A4 Portrait ratio
-                                            backgroundColor: '#eee',
-                                            border: '2px solid #1a1a1a',
-                                            overflow: 'hidden',
-                                            borderRadius: '2px 255px 3px 255px / 255px 5px 225px 3px'
-                                        }}>
-                                            <img
-                                                src={item.image || 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs='}
-                                                alt={item.label}
-                                                loading="lazy"
-                                                decoding="async"
-                                                style={{
-                                                    position: 'absolute',
-                                                    top: 0,
-                                                    left: 0,
-                                                    width: '100%',
-                                                    height: '100%',
-                                                    objectFit: 'fill'
-                                                }}
-                                            />
-                                        </div>
-                                        <div style={{ textAlign: 'center' }}>
-                                            <h4 style={{ margin: '0 0 0.4rem 0', fontSize: '1.2rem', fontWeight: 700, fontFamily: "'Rubik Scribble', cursive" }}>
-                                                {item.label}
-                                            </h4>
-                                            <span style={{ fontSize: '1.1rem', color: '#4a4a4a', fontFamily: "'Cabin Sketch', cursive", fontWeight: 700 }}>
-                                                {item.date}
-                                            </span>
-                                        </div>
-                                    </div>
+                                        {/* the whole certificate, in its own proportions */}
+                                        <span className="certificate-picture">
+                                            {item.image && <img src={item.image} alt={item.label} loading="lazy" decoding="async" />}
+                                        </span>
+                                        <span className="certificate-label">{item.label}</span>
+                                        <span className="certificate-date">{item.date}</span>
+                                    </button>
                                 ))}
                             </div>
 

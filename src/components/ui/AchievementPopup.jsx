@@ -57,7 +57,7 @@ const AchievementPopup = () => {
                         <span className="description">{data.label}</span>
                     ) : (
                         <span className="description">
-                            Click a door to enter. Audio is currently
+                            Scroll to enter. Audio is currently
                             <button
                                 className={`inline-sound-toggle ${!isMuted ? 'on' : 'off'}`}
                                 onClick={(e) => {

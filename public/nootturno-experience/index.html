@@ -2090,6 +2090,16 @@
     <script>
         (function () {
             window._UNSUPPORTED_PAGE_ = 'unsupported.html';
+            // Let the first shader uploads and draw calls finish before revealing the scene.
+            window.prepareStudio = function () {
+                let frames = 0;
+                function warm() {
+                    if (++frames < 5) return requestAnimationFrame(warm);
+                    window.studioReady = true;
+                    window.dispatchEvent(new Event('studio-ready'));
+                }
+                requestAnimationFrame(warm);
+            };
 
             try {
                 eval('let obj = {}; obj?.prop');
@@ -2107,22 +2117,72 @@
             window.USE_PUBLISHED_UIL_FOR_ENVS = '';
             window.ENABLE_UIL_CMS = 'false' === 'true';
             var p = 'app';
-            var s = 'assets/js/' + p + '.' + window._CACHE_ + '.js';
+            var s = 'assets/js/' + p + '.' + window._CACHE_ + '.js?v=live-entry-5';
             var h = document.head;
             var e = document.createElement('link');
             e.href = s;
             e.rel = 'preload';
             e.as = 'script';
             h.appendChild(e);
-            e = document.createElement('script');
-            e.src = s;
-            e.async = true;
-            h.appendChild(e);
+            // The app compiles each shader at its first use and waits for it, which stops this page and the portfolio
+            // around it for seconds. So the canvas it will draw on is made here, its shaders are compiled in the
+            // background, a few at a time, and the app picks them up finished (shadersAhead in app.js).
+            // scripts/capture-studio-shaders.mjs makes the list; a shader missing from it is just compiled later.
+            function compileAhead(list) {
+                var canvas = document.createElement('canvas');
+                var gl = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance', alpha: false, premultipliedAlpha: true });
+                var parallel = gl && gl.getExtension('KHR_parallel_shader_compile');
+                if (!parallel) return;
+                var ready = new Map(), busy = [], start = Date.now(), ATONCE = 3;   // more would take the processor from the page
+                window.shadersAhead = {
+                    takeCanvas: function () { var mine = canvas; canvas = null; return mine; },
+                    take: function (context, vertex, fragment) {
+                        var program = context === gl && ready.get(vertex + fragment);
+                        ready.delete(vertex + fragment);
+                        return program;
+                    },
+                };
+                return new Promise(function (resolve) {
+                    (function next() {
+                        var done = busy.find(function (item) { return gl.getProgramParameter(item.program, parallel.COMPLETION_STATUS_KHR); });
+                        if (done) {
+                            busy.splice(busy.indexOf(done), 1);
+                            if (gl.getProgramParameter(done.program, gl.LINK_STATUS)) {
+                                // the first question about a program waits for the driver; later ones are answered at once
+                                gl.getUniformLocation(done.program, 'time');
+                                gl.getUniformBlockIndex(done.program, 'global');
+                                ready.set(done.key, done.program);
+                            }
+                        }
+                        list.splice(0, ATONCE - busy.length).forEach(function (sources) {
+                            var program = gl.createProgram();
+                            [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].forEach(function (type, i) {
+                                var shader = gl.createShader(type);
+                                gl.shaderSource(shader, sources[i]);
+                                gl.compileShader(shader);
+                                gl.attachShader(program, shader);
+                                gl.deleteShader(shader);
+                            });
+                            gl.linkProgram(program);
+                            busy.push({ program: program, key: sources[0] + sources[1] });
+                        });
+                        if (busy.length && Date.now() - start < 20000) return setTimeout(next, 16);
+                        resolve();
+                    })();
+                });
+            }
+            fetch('assets/shaders/studio-shaders.json').then(function (r) { return r.json(); }).then(compileAhead).catch(function () {}).then(function () {
+                e = document.createElement('script');
+                e.src = s;
+                e.async = true;
+                h.appendChild(e);
+            });
         })();
     </script>
     <script type="application/json" id="ssgCopy">
         {"retailers":[],"homePage":{"privacyPolicy":"https://cdn.sanity.io/files/nhqx6ogi/production/d2513cb86f7baedec1e90571f62be07acd158d56.pdf?dl=privacy-policy.pdf","instagramLink":"https://www.instagram.com/santionispirits"}}
     </script>
+    <link rel="stylesheet" href="assets/css/print-theme.css">
 </head>
 
 <body>
@@ -2132,9 +2192,7 @@
             Please enable javascript</p>
     </noscript>
     <style>
-        /* Hide the original logos on Loader so custom branding shows */
-        .LoaderView .logo,
-        .LoaderView .lottie-container {
+        .LoaderView {
             display: none !important;
         }
     </style>
@@ -2142,17 +2200,7 @@
         (function () {
             let timeout;
             const observer = new MutationObserver(() => {
-                // 1. Loader View Logo (Absolute Center)
-                const loaderView = document.querySelector('.LoaderView');
-                if (loaderView && !loaderView.querySelector('.vishu-loader-logo')) {
-                    const vishuImg = document.createElement('img');
-                    vishuImg.className = 'vishu-loader-logo';
-                    vishuImg.src = 'assets/images/vishu_logo_center.png';
-                    vishuImg.style.cssText = 'position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 280px; max-width: 80vw; height: auto; object-fit: contain; mix-blend-mode: screen; filter: contrast(4) grayscale(1); z-index: 10; pointer-events: none;';
-                    loaderView.appendChild(vishuImg);
-                }
-
-                // 2. Top-Left Main Logo
+                // Top-Left Main Logo
                 clearTimeout(timeout);
                 timeout = setTimeout(() => {
                     const svgs = document.querySelectorAll('svg');
@@ -2195,6 +2243,7 @@
             overflow: hidden !important;
         }
     </style>
+    <script src="assets/js/print-theme.js"></script>
 </body>
 
 </html>

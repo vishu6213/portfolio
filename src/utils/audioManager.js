@@ -1,187 +1,162 @@
 /**
- * Global Audio Manager for section-based background music and ambient sounds
+ * Global audio manager: background music and room ambience, cross-faded between sections.
+ *
+ * Music, credited in the audio panel (MUSIC_CREDITS):
+ *   music_krishna_entrance.mp3 - "Enchanting Krishna Flute Theme": Rahul Krishnan (supplied by the site owner, licence not confirmed)
+ *   music_krishna_corridor.mp3 - "Krishna Flute": Krishna, the first 55 s, looped (supplied by the site owner, licence not confirmed)
+ *   music_canon_in_d.mp3       - Pachelbel, "Canon in D Major": Kevin MacLeod (incompetech.com), CC BY 4.0, so its credit has to stay
  */
 
-const SECTION_TRACKS = {
-    corridor: {
-        src: '/sounds/cfl_turningpages-belem-breeze-487596.ogg',
-        baseVolume: 0.35,
-        loop: true
-    },
-    about: {
-        src: '/sounds/szumwiatru.mp3',
-        baseVolume: 0.5,
-        loop: true
-    },
-    gallery: {
-        src: '/sounds/szummiasta.mp3',
-        baseVolume: 0.55,
-        loop: true
-    },
-    contact: {
-        src: '/sounds/szummorza.mp3',
-        baseVolume: 0.6,
-        loop: true
-    },
-    studio: null // No distorted buzzing sound for studio/nootturno section
+export const MUSIC_CREDITS = [
+    { title: 'Enchanting Krishna Flute Theme', artist: 'Rahul Krishnan' },
+    { title: 'Krishna Flute', artist: 'Krishna' },
+    { title: 'Canon in D', artist: 'Kevin MacLeod', url: 'https://incompetech.com', ccBy: true },
+];
+
+const TRACKS = {
+    gardenMusic: { src: '/sounds/music_krishna_entrance.mp3', baseVolume: 1, early: true },
+    corridorMusic: { src: '/sounds/music_krishna_corridor.mp3', baseVolume: 1, early: true },
+    animationMusic: { src: '/sounds/music_canon_in_d.mp3', baseVolume: 1 },
+    wind: { src: '/sounds/szumwiatru.mp3', baseVolume: 0.5 },
+    roomWind: { src: '/sounds/wind_room.mp3', baseVolume: 1 }, // the same wind, much louder: here it plays without music
+    sea: { src: '/sounds/szummorza.mp3', baseVolume: 1 },
 };
 
-const audioElements = {};
-let currentSection = null;
+// What is heard in each section, and how loud (0..1)
+const SECTION_MIX = {
+    entrance: { gardenMusic: 0.62, wind: 0.12 }, // until the temple doors open
+    corridor: { corridorMusic: 1 }, // its song is heard nowhere else: behind a door only that room's own sound plays
+    about: { roomWind: 0.9 },
+    gallery: { roomWind: 0.6 },
+    contact: { sea: 1 },
+    studio: { animationMusic: 1 },
+    leaving: {}, // walking out through the end gate
+};
+
+const FADE_SECONDS = 1.6;
+const TICK_MS = 40;
+
+const players = {};
+let currentSection = 'entrance';
 let isMuted = false;
 let globalMusicVolume = 0.5;
-let audioUnlocked = false;
 let autoUnlockAttached = false;
+let fadeTimer = null;
 
-// Initialize all section audio elements
+const clamp01 = (value) => Math.max(0, Math.min(1, value));
+
+const applyVolume = (player) => {
+    // squared, because loudness is heard logarithmically: the fade then sounds even
+    player.audio.volume = clamp01(player.baseVolume * player.gain * player.gain * globalMusicVolume);
+};
+
+const targetOf = (key) => {
+    const level = SECTION_MIX[currentSection][key] ?? 0;
+    return Math.sqrt(level);
+};
+
+const startPlayer = (player) => {
+    // blocked until the first tap or click; unlockAudio() tries again then
+    player.audio.play().catch(() => {});
+};
+
+const fadeStep = () => {
+    let settled = true;
+    Object.entries(players).forEach(([key, player]) => {
+        const target = targetOf(key);
+        if (player.gain === target) return;
+        const step = TICK_MS / 1000 / FADE_SECONDS;
+        player.gain = player.gain < target ? Math.min(target, player.gain + step) : Math.max(target, player.gain - step);
+        applyVolume(player);
+        if (player.gain === 0) player.audio.pause();
+        if (player.gain !== target) settled = false;
+    });
+    if (settled) {
+        clearInterval(fadeTimer);
+        fadeTimer = null;
+    }
+};
+
+const startSection = () => {
+    Object.entries(players).forEach(([key, player]) => {
+        if (targetOf(key) > 0 && player.audio.paused) startPlayer(player);
+    });
+    if (!fadeTimer) fadeTimer = setInterval(fadeStep, TICK_MS);
+};
+
 export const initAudio = () => {
     if (typeof window === 'undefined') return;
 
-    const savedMuted = localStorage.getItem('audio_muted');
-    isMuted = savedMuted === 'true';
+    if (!Object.keys(players).length) {
+        isMuted = localStorage.getItem('audio_muted') === 'true';
+        const savedVolume = parseFloat(localStorage.getItem('audio_volume'));
+        if (!Number.isNaN(savedVolume)) globalMusicVolume = clamp01(savedVolume);
 
-    const savedVol = localStorage.getItem('audio_volume');
-    if (savedVol !== null) {
-        globalMusicVolume = parseFloat(savedVol);
+        Object.entries(TRACKS).forEach(([key, { src, baseVolume, early, startAt }]) => {
+            const audio = new Audio();
+            audio.preload = early ? 'auto' : 'none';
+            audio.src = src;
+            audio.loop = true;
+            audio.muted = isMuted;
+            if (startAt) audio.currentTime = startAt;
+            players[key] = { audio, baseVolume, gain: 0 };
+            applyVolume(players[key]);
+        });
     }
 
-    // Pre-create Audio instances for each section
-    Object.keys(SECTION_TRACKS).forEach((key) => {
-        const config = SECTION_TRACKS[key];
-        if (config && !audioElements[key]) {
-            const audio = new Audio(config.src);
-            audio.preload = 'auto';
-            audio.loop = config.loop;
-            audio.muted = isMuted;
-            audio.volume = Math.max(0, Math.min(1, config.baseVolume * globalMusicVolume));
-            audioElements[key] = audio;
-        }
-    });
-
-    // Auto-unlock on any mobile touch, scroll, pointerdown, or visibility change
-    if (!autoUnlockAttached && typeof window !== 'undefined') {
+    // Browsers only allow sound after a gesture
+    if (!autoUnlockAttached) {
         autoUnlockAttached = true;
-        const autoUnlockHandler = () => {
-            unlockAudio();
-        };
-        window.addEventListener('touchstart', autoUnlockHandler, { passive: true });
-        window.addEventListener('touchend', autoUnlockHandler, { passive: true });
-        window.addEventListener('touchmove', autoUnlockHandler, { passive: true });
-        window.addEventListener('pointerdown', autoUnlockHandler, { passive: true });
-        window.addEventListener('scroll', autoUnlockHandler, { passive: true });
-        window.addEventListener('click', autoUnlockHandler, { passive: true });
+        ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown'].forEach((type) => {
+            window.addEventListener(type, unlockAudio, { passive: true });
+        });
     }
 };
 
 /**
- * Switch music/ambience to the specified section ('about', 'gallery', 'contact', 'studio', or 'corridor'/null)
+ * Cross-fade to the sound of a section: 'entrance', 'about', 'gallery', 'contact', 'studio', 'leaving', or the corridor for anything else.
  */
 export const switchSectionAudio = (section) => {
     initAudio();
-    const targetKey = (section && SECTION_TRACKS[section]) ? section : (section === 'studio' ? 'studio' : 'corridor');
-
-    if (currentSection === targetKey && audioElements[targetKey] && !audioElements[targetKey].paused) {
-        return;
-    }
-
-    const prevSection = currentSection;
-    currentSection = targetKey;
-
-    // Pause previous section track
-    if (prevSection && audioElements[prevSection] && prevSection !== targetKey) {
-        const prevAudio = audioElements[prevSection];
-        try {
-            prevAudio.pause();
-            prevAudio.currentTime = 0;
-        } catch (e) {}
-    }
-
-    if (targetKey === 'studio') {
-        // Quiet and clean for studio
-        return;
-    }
-
-    // Play target section track
-    const targetAudio = audioElements[targetKey];
-    if (targetAudio) {
-        targetAudio.muted = isMuted;
-        const baseVol = SECTION_TRACKS[targetKey] ? SECTION_TRACKS[targetKey].baseVolume : 0.5;
-        targetAudio.volume = Math.max(0, Math.min(1, baseVol * globalMusicVolume));
-
-        const playPromise = targetAudio.play();
-        if (playPromise !== undefined) {
-            playPromise.then(() => {
-                audioUnlocked = true;
-            }).catch(() => {
-                // Will auto-resume on first mobile touch/scroll
-            });
-        }
-    }
+    currentSection = SECTION_MIX[section] ? section : 'corridor';
+    startSection();
 };
 
-/**
- * Unlock and start playing current section audio on mobile
- */
+/** Start whatever the current section should play, once the browser allows it. */
 export const unlockAudio = () => {
     initAudio();
-    audioUnlocked = true;
-    const targetKey = currentSection || 'corridor';
-    if (targetKey === 'studio') return;
-
-    const targetAudio = audioElements[targetKey];
-    if (targetAudio && targetAudio.paused && !isMuted) {
-        targetAudio.play().catch(() => {});
-    }
+    startSection();
 };
 
 export const playBackgroundMusic = () => {
-    switchSectionAudio(currentSection || 'corridor');
+    unlockAudio();
 };
 
 export const pauseBackgroundMusic = () => {
-    if (currentSection && audioElements[currentSection]) {
-        audioElements[currentSection].pause();
-    }
+    Object.values(players).forEach(({ audio }) => audio.pause());
+};
+
+export const setMuted = (muted) => {
+    initAudio();
+    isMuted = muted;
+    localStorage.setItem('audio_muted', isMuted);
+    Object.values(players).forEach(({ audio }) => { audio.muted = isMuted; });
 };
 
 export const toggleMute = () => {
-    isMuted = !isMuted;
-    localStorage.setItem('audio_muted', isMuted);
-    Object.keys(audioElements).forEach((key) => {
-        if (audioElements[key]) {
-            audioElements[key].muted = isMuted;
-        }
-    });
-    if (!isMuted) {
-        unlockAudio();
-    }
+    setMuted(!isMuted);
+    if (!isMuted) unlockAudio();
     return isMuted;
 };
 
 export const getIsMuted = () => isMuted;
 
 export const setMusicVolume = (vol) => {
-    globalMusicVolume = Math.max(0, Math.min(1, vol));
+    initAudio();
+    globalMusicVolume = clamp01(vol);
     localStorage.setItem('audio_volume', globalMusicVolume);
-
-    if (vol > 0 && isMuted) {
-        isMuted = false;
-        localStorage.setItem('audio_muted', false);
-    }
-
-    Object.keys(audioElements).forEach((key) => {
-        const audio = audioElements[key];
-        if (audio) {
-            audio.muted = isMuted;
-            const baseVol = SECTION_TRACKS[key] ? SECTION_TRACKS[key].baseVolume : 0.5;
-            audio.volume = Math.max(0, Math.min(1, baseVol * globalMusicVolume));
-        }
-    });
-
-    if (vol > 0 && currentSection && audioElements[currentSection] && audioElements[currentSection].paused) {
-        audioElements[currentSection].play().catch(() => {});
-    }
-
+    if (globalMusicVolume > 0 && isMuted) setMuted(false);
+    Object.values(players).forEach(applyVolume);
     window.dispatchEvent(new CustomEvent('musicVolumeChanged', { detail: globalMusicVolume }));
 };
 

@@ -1,14 +1,19 @@
 import { useRef, useState, useCallback, useEffect, useMemo } from 'react';
+import { SAKURA, corridorState } from './sakuraTheme';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Text, useTexture, PositionalAudio } from '@react-three/drei';
+import { useTexture, PositionalAudio } from '@react-three/drei';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import RoomInterior from './RoomInterior';
+import DoorSign from './DoorSign';
+import RoomPortal from './RoomPortal';
+import { DoorLight, DoorShade, PassageScreen } from './DoorLight';
 import '../shaders/RevealMaterial'; // Registers alpha-discard reveal shader
 import { useScene } from '../../../context/SceneContext';
 import { useAchievements } from '../../../context/AchievementsContext';
 import { useAudio } from '../../../context/AudioManager';
 import { isTouchDevice } from '../../../utils/deviceDetect';
+import { switchSectionAudio } from '../../../utils/audioManager';
 
 // Constants from CorridorSegment
 const WALL_X_OUTER = 3.5;
@@ -40,20 +45,9 @@ const DOOR_LOOK_ANGLE = Math.PI * 0.334;
 const DOOR_ALIGN_X = 1.2;
 
 // Door texture mapping - maps label to texture file
-const DOOR_TEXTURES = {
-    'THE GALLERY': '/textures/corridor/doors/drzwiprojekty.webp',
-    'THE STUDIO': '/textures/corridor/doors/drzwisocial.webp',
-    'THE ABOUT': '/textures/corridor/doors/drzwiabout.webp',
-    "LET'S CONNECT": '/textures/corridor/doors/drzwikontakt.webp',
-};
-
-// Painted (colored) variants for brush-stroke reveal on hover
-const DOOR_PAINTED_TEXTURES = {
-    'THE GALLERY': '/textures/corridor/doors/drzwiprojekty_painted.webp',
-    'THE STUDIO': '/textures/corridor/doors/drzwisocial_painted.webp',
-    'THE ABOUT': '/textures/corridor/doors/drzwiabout_painted.webp',
-    "LET'S CONNECT": '/textures/corridor/doors/drzwikontakt_painted.webp',
-};
+const DOOR_TEXTURES = SAKURA.doors;
+// Hovering a door reveals its lantern-lit version
+const DOOR_PAINTED_TEXTURES = SAKURA.doorsGlow;
 
 
 /**
@@ -85,6 +79,7 @@ const DoorSection = ({
     const doorPaintedRef = useRef(); // Painted door mesh visibility
     const handleHideDelayRef = useRef(); // Track pending gsap.delayedCall for handle visibility
     const [isHovered, setIsHovered] = useState(false);
+    const [isAjar, setIsAjar] = useState(true); // passage behind the door is drawn; starts on so it is ready before the first hover
     const [isOpen, setIsOpen] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const isNearRef = useRef(false);
@@ -129,6 +124,16 @@ const DoorSection = ({
         if (label === "LET'S CONNECT") return 'contact';
         return null;
     }, [label, roomId]);
+
+    // keep the passage drawn until the door has swung shut again
+    useEffect(() => {
+        if (isHovered) {
+            setIsAjar(true);
+            return undefined;
+        }
+        const timer = setTimeout(() => setIsAjar(false), 1000);
+        return () => clearTimeout(timer);
+    }, [isHovered]);
 
     // Listen for pending door click (auto-click after teleport)
     useEffect(() => {
@@ -189,7 +194,7 @@ const DoorSection = ({
     const currentTilt = useRef(0);
 
     // Load wall texture
-    const originalWallTexture = useTexture('/textures/corridor/wall_wood_panels.webp');
+    const originalWallTexture = useTexture(side === 'left' ? SAKURA.doorWallLeft : SAKURA.doorWallRight);
 
     // Clone texture to have independent repeat settings (fixes scaling issues)
     const wallTexture = useMemo(() => {
@@ -199,7 +204,8 @@ const DoorSection = ({
 
         // ShapeGeometry uses world-space UVs (1 unit = 1 meter), unlike PlaneGeometry (0..1)
         // We want 1 repeat every 2 meters (0.5 density), so we set repeat to 0.5
-        tex.repeat.set(0.5, 0.5);
+        // ShapeGeometry UVs are in world units: fit the painting to the wall exactly once
+        tex.repeat.set(1 / WALL_LENGTH, 1 / CORRIDOR_HEIGHT);
 
         // Adjust offset to center texture (optional, nice for alignment)
         tex.offset.set(0.5, 0.5);
@@ -216,14 +222,13 @@ const DoorSection = ({
 
     const doorPaintedTexturePath = DOOR_PAINTED_TEXTURES[label] || DOOR_PAINTED_TEXTURES['THE GALLERY'];
     const doorPaintedTexture = useTexture(isTouch ? dummyTex : doorPaintedTexturePath);
-    const frameTexture = useTexture('/textures/corridor/doors/ramkasingledoors.webp');
-    const handleTexture = useTexture('/textures/corridor/doors/klamkadodrzwi.webp');
-    const handlePaintedTexture = useTexture(isTouch ? dummyTex : '/textures/corridor/doors/klamkadodrzwi_painted.webp');
-    const doorBackTexture = useTexture('/textures/corridor/doors/backsingledoors.webp');
-    const arrowTexture = useTexture('/textures/corridor/strzalka.webp');
+    const frameTexture = useTexture(SAKURA.doorFrame);
+    const handleTexture = useTexture(SAKURA.handle);
+    const handlePaintedTexture = useTexture(isTouch ? dummyTex : SAKURA.handleGlow);
+    const doorBackTexture = useTexture(SAKURA.doorBack);
 
     // Baseboard texture for door sections (1582x94 px, aspect 16.83:1)
-    const baseboardTexture = useTexture('/textures/corridor/texturadoprogow.webp');
+    const baseboardTexture = useTexture(SAKURA.baseboard);
     baseboardTexture.wrapS = baseboardTexture.wrapT = THREE.RepeatWrapping;
     baseboardTexture.colorSpace = THREE.SRGBColorSpace;
 
@@ -388,6 +393,7 @@ const DoorSection = ({
         e?.stopPropagation?.();
         const isTeleport = e?.isTeleport || false;
         if (isAnimating) return;
+        if (!isTeleport && !isOpen && corridorState.cameraTaken) return; // another door is already moving the camera
 
         if (isOpen) {
             closeDoor();
@@ -395,6 +401,7 @@ const DoorSection = ({
         }
 
         // Reset cursor on transition
+        if (doorId === 'studio') window.dispatchEvent(new Event('studio-entering'));
         document.body.style.cursor = "auto";
 
         setIsAnimating(true);
@@ -529,6 +536,7 @@ const DoorSection = ({
         if (!doorRef.current) return;
 
         setIsOpen(true);
+        switchSectionAudio(doorId); // the corridor's song stops as the door opens, not only once inside
         const openAngle = side === 'left' ? Math.PI * 0.6 : -Math.PI * 0.6;
 
         if (!fastMode && openAudioRef.current) {
@@ -555,6 +563,7 @@ const DoorSection = ({
         gsap.to(doorRef.current.rotation, {
             y: openAngle,
             duration: doorDuration,
+            overwrite: true,
             ease: fastMode ? 'none' : 'power2.out',
             onComplete: () => {
                 // Door is open, now fly camera through the door
@@ -588,9 +597,7 @@ const DoorSection = ({
                         setIsAnimating(false);
                         setIsInsideRoom(true);
 
-                        // Defer context update exactly 250ms to strictly avoid any
-                        // stutter during the very last frames of the GSAP animation loop.
-                        setTimeout(() => {
+                        const finishEntry = () => {
                             enterRoom(doorId); // Use ID ('gallery') not label ('THE GALLERY')
                             onEnter?.();
 
@@ -598,7 +605,9 @@ const DoorSection = ({
                             if (fastMode) {
                                 signalRoomReady();
                             }
-                        }, 250);
+                        };
+                        if (doorId === 'studio') finishEntry();
+                        else setTimeout(finishEntry, 250);
                     }
                 });
             }
@@ -809,6 +818,7 @@ const DoorSection = ({
             y: 0,
             duration: 0.6,
             ease: 'power2.in',
+            overwrite: true,
             onComplete: () => {
                 setIsOpen(false);
                 setIsAnimating(false);
@@ -839,9 +849,10 @@ const DoorSection = ({
         // Slightly open door on hover
         if (doorRef.current) {
             gsap.to(doorRef.current.rotation, {
-                y: side === 'left' ? 0.15 : -0.15,
-                duration: 0.3,
-                ease: 'power2.out'
+                y: side === 'left' ? 0.3 : -0.3,
+                duration: 1.5,
+                ease: 'elastic.out(1, 0.55)', // swings past, then settles on its hinges
+                overwrite: true
             });
         }
 
@@ -890,8 +901,9 @@ const DoorSection = ({
         if (doorRef.current) {
             gsap.to(doorRef.current.rotation, {
                 y: 0,
-                duration: 0.3,
-                ease: 'power2.out'
+                duration: 0.85,
+                ease: 'bounce.out', // falls shut and taps the frame
+                overwrite: true
             });
         }
 
@@ -936,13 +948,6 @@ const DoorSection = ({
     // Handle position on door (based on texture - handle is on the right side for left doors)
     const handlePivotX = side === 'left' ? doorWidth * 0.25 : -doorWidth * 0.25;
 
-    // Sign texture mapping - now uses a single empty sign texture
-    const signTextureUrl = '/textures/corridor/pustatabliczka.webp';
-    const signLegacyRatio = 1.792; // 2752x1536
-    const signHeight = 0.55;
-    const signWidth = signHeight * signLegacyRatio;
-    const signTexture = useTexture(signTextureUrl);
-
     return (
         // Outer group at pivot position (outer edge of wall)
         <group position={[pivotX, position[1], position[2]]}>
@@ -950,73 +955,26 @@ const DoorSection = ({
             <group ref={groupRef}>
                 {/* Wall segment with door hole */}
                 <mesh position={[wallOffsetX, 0, 0]} geometry={wallWithHoleGeometry}>
-                    <meshBasicMaterial color="#ffffff" map={wallTexture} roughness={1} metalness={0} side={THREE.DoubleSide} />
-                </mesh>
-
-                {/* === ARROW DECORATION === */}
-                {/* Pointing to door. Left arrow. */}
-                {/* ===================================================
-                    REGULACJA STRZAŁKI LEWEJ:
-                    position={[wallOffsetX - 0.9, 0, 0.02]}
-                      - wallOffsetX - 0.9 → odległość od środka drzwi (zwiększ 0.9 = dalej od drzwi)
-                      - Y = 0             → wysokość (0 = środek ściany, + = wyżej, - = niżej)
-                    scale={[0.5, 0.5, 1]} → rozmiar strzałki
-                    =================================================== */}
-                <mesh
-                    position={[wallOffsetX - 1.1, 0, 0.02]}
-                    rotation={[0, 0, 0]}
-                    scale={[0.5, 0.5, 1]}
-                >
-                    <planeGeometry args={[1, 0.5]} />
-                    <meshBasicMaterial color="#fcf3c6"
-                        map={arrowTexture}
-                        transparent={true}
-                        alphaTest={0.1}
-                        side={THREE.DoubleSide}
-                        roughness={0.8}
-                    />
-                </mesh>
-
-                {/* === ARROW DECORATION (RIGHT, MIRRORED) === */}
-                {/* ===================================================
-                    REGULACJA STRZAŁKI PRAWEJ:
-                    position={[wallOffsetX + 0.9, -0.3, 0.02]}
-                      - wallOffsetX + 0.9 → odległość od środka drzwi (prawa strona)
-                      - Y = -0.3          → trochę niżej niż lewa strzałka
-                    scale={[-0.5, 0.5, 1]} → ujemny X = lustrzane odbicie
-                    =================================================== */}
-                <mesh
-                    position={[wallOffsetX + 1.1, -0.3, 0.02]}
-                    rotation={[0, 0, 0]}
-                    scale={[-0.5, 0.5, 1]}
-                >
-                    <planeGeometry args={[1, 0.5]} />
-                    <meshBasicMaterial color="#fcf3c6"
-                        map={arrowTexture}
-                        transparent={true}
-                        alphaTest={0.1}
-                        side={THREE.DoubleSide}
-                        roughness={0.8}
-                    />
+                    <meshBasicMaterial color="#ffffff" toneMapped={false} map={wallTexture} roughness={1} metalness={0} side={THREE.DoubleSide} forceSinglePass />
                 </mesh>
 
                 {/* Baseboard (Listwa) Left side of door */}
                 <mesh position={[wallOffsetX - 1.4, -CORRIDOR_HEIGHT / 2 + 0.075, 0.02]}>
                     <planeGeometry args={[doorBoardWidth, 0.15]} />
-                    <meshBasicMaterial color="#fcf3c6"
+                    <meshBasicMaterial color="#ffffff" toneMapped={false}
                         map={doorBbTexLeft}
                         roughness={0.8}
-                        side={THREE.DoubleSide}
+                        side={THREE.DoubleSide} forceSinglePass
                     />
                 </mesh>
 
                 {/* Baseboard (Listwa) Right side of door */}
                 <mesh position={[wallOffsetX + 1.4, -CORRIDOR_HEIGHT / 2 + 0.075, 0.02]}>
                     <planeGeometry args={[doorBoardWidth, 0.15]} />
-                    <meshBasicMaterial color="#fcf3c6"
+                    <meshBasicMaterial color="#ffffff" toneMapped={false}
                         map={doorBbTexRight}
                         roughness={0.8}
-                        side={THREE.DoubleSide}
+                        side={THREE.DoubleSide} forceSinglePass
                     />
                 </mesh>
 
@@ -1038,11 +996,11 @@ const DoorSection = ({
                             rotation={[-Math.PI / 2, 0, 0]}
                         >
                             <planeGeometry args={[THRESH_W, THRESH_D]} />
-                            <meshBasicMaterial color="#fcf3c6"
+                            <meshBasicMaterial color="#ffffff" toneMapped={false}
                                 map={threshTex}
                                 roughness={0.9}
                                 metalness={0}
-                                side={THREE.DoubleSide}
+                                side={THREE.DoubleSide} forceSinglePass
                             />
                         </mesh>
                     );
@@ -1050,104 +1008,13 @@ const DoorSection = ({
 
                 {/* Door and frame - centered on wall */}
                 <group position={[wallOffsetX, -0.4, 0]}>
-                    {/* === TEXTURED SIGN === */}
-                    <group position={[0, doorHeight / 2 + 0.45, 0.08]}>
-                        {/* 
-                            WIELKOŚĆ TABLICZKI (SIGN SIZE):
-                            Zmień liczby w args={[Szerokość, Wysokość]}
-                            Obecnie: 1.3 szerokości, 0.65 wysokości
-                        */}
-                        <mesh>
-                            {/* Adjusted size for the signs - assuming rectangular aspect ratio */}
-                            <planeGeometry args={[1.3, 0.65]} />
-                            <meshBasicMaterial color="#fcf3c6"
-                                map={signTexture}
-                                transparent={true}
-                                alphaTest={0.1}
-                                roughness={0.8}
-                            />
-                        </mesh>
-
-                        {/* === DYNAMIC TEXT FOR SIGNS === */}
-                        {label === 'THE GALLERY' && (
-                            <group position={[0, 0, 0.01]}>
-                                <Text
-                                    font="/fonts/CabinSketch-Bold.ttf"
-                                    fontSize={0.25}
-                                    color="#111111"
-                                    anchorX="center"
-                                    anchorY="bottom"
-                                    position={[0, -0.02, 0]}
-                                >
-                                    THE
-                                </Text>
-                                <Text
-                                    font="/fonts/CabinSketch-Bold.ttf"
-                                    fontSize={0.25}
-                                    color="#111111"
-                                    anchorX="center"
-                                    anchorY="top"
-                                    position={[0, +0.02, 0]}
-                                >
-                                    GALLERY
-                                </Text>
-                            </group>
-                        )}
-                        {label === 'THE STUDIO' && (
-                            <group position={[0, 0, 0.01]}>
-                                <Text
-                                    font="/fonts/CabinSketch-Bold.ttf"
-                                    fontSize={0.16}
-                                    color="#111111"
-                                    anchorX="center"
-                                    anchorY="bottom"
-                                    position={[0, -0.02, 0]}
-                                >
-                                    NOOTTURNO
-                                </Text>
-                                <Text
-                                    font="/fonts/CabinSketch-Bold.ttf"
-                                    fontSize={0.15}
-                                    color="#111111"
-                                    anchorX="center"
-                                    anchorY="top"
-                                    position={[0, +0.03, 0]}
-                                >
-                                    EXPERIENCE
-                                </Text>
-                            </group>
-                        )}
-                        {label === 'THE ABOUT' && (
-                            <Text
-                                font="/fonts/CabinSketch-Bold.ttf"
-                                fontSize={0.30}
-                                color="#111111"
-                                anchorX="center"
-                                anchorY="middle"
-                                position={[0, 0, 0.01]}
-                            >
-                                ABOUT
-                            </Text>
-                        )}
-                        {label === "LET'S CONNECT" && (
-                            <Text
-                                font="/fonts/CabinSketch-Bold.ttf"
-                                fontSize={0.25}
-                                color="#111111"
-                                anchorX="center"
-                                anchorY="middle"
-                                position={[0, 0, 0.01]}
-                            >
-                                CONTACT
-                            </Text>
-                        )}
-                    </group>
+                    <DoorSign label={label} active={isHovered || isOpen} position={[0, doorHeight / 2 + 0.45, 0.09]} />
 
                     {/* === DOOR FRAME (textured) === */}
                     {/* Moved to Z = 0.04 to sit in front of baseboards (Z=0.02), hiding the hole edges */}
                     <mesh position={[0, -0.1, 0.04]} scale={[side === 'right' ? -1 : 1, 1, 1]}>
                         <planeGeometry args={[frameWidth, frameHeight]} />
-                        <meshBasicMaterial color="#fcf3c6"
+                        <meshBasicMaterial color="#ffffff" toneMapped={false}
                             map={frameTexture}
                             transparent={true}
                             alphaTest={0.1}
@@ -1156,28 +1023,36 @@ const DoorSection = ({
                     </mesh>
 
                     {/* === DOOR INTERIOR CORRIDOR + ROOM === */}
-                    {/* Always render, but pass showRoom prop for lazy loading giant room */}
-                    <RoomInterior
-                        label={label}
-                        showRoom={shouldRenderRoom}
-                        onReady={handleRoomReady}
-                        isExiting={isInsideRoom && isAnimating}
-                    />
+                    <RoomPortal
+                        active={isAjar || isOpen || isAnimating || isInsideRoom || shouldRenderRoom}
+                        width={doorWidth}
+                        height={doorHeight}
+                        y={-0.2}
+                    >
+                        <RoomInterior
+                            label={label}
+                            showRoom={shouldRenderRoom}
+                            onReady={handleRoomReady}
+                            isExiting={isInsideRoom && isAnimating}
+                        />
+                        <PassageScreen open={isOpen || isInsideRoom || shouldRenderRoom} position={[0, -0.149, -1.97]} />
+                    </RoomPortal>
+                    <DoorLight active={isHovered || isOpen} side={side} width={frameWidth} height={frameHeight} y={-0.1} floorY={0.4 - CORRIDOR_HEIGHT / 2} />
+
+                    {/* Clickable area; it stays put while the door swings, so the hover never flickers */}
+                    <mesh
+                        position={[0, -0.2, 0.06]}
+                        onClick={handleClick}
+                        onPointerEnter={handlePointerEnter}
+                        onPointerLeave={handlePointerLeave}
+                    >
+                        <planeGeometry args={[doorWidth, doorHeight]} />
+                        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+                    </mesh>
 
                     {/* === DOOR PANEL (pivots for opening) === */}
                     {/* Pivot Z at 0.01 to be slightly behind frame but in front of wall if needed, or just flush */}
                     <group ref={doorRef} position={[doorPivotX, 0, 0.01]}>
-                        {/* Clickable hitbox (invisible) for pointer events */}
-                        <mesh
-                            position={[doorMeshX, -0.2, 0.005]}
-                            onClick={handleClick}
-                            onPointerEnter={handlePointerEnter}
-                            onPointerLeave={handlePointerLeave}
-                        >
-                            <planeGeometry args={[doorWidth, doorHeight]} />
-                            <meshBasicMaterial color="#fcf3c6" transparent={true} opacity={0} depthWrite={false} />
-                        </mesh>
-
                         {/* Painted layer (behind sketch) - hidden after 2 frames to precompile shader */}
                         <mesh
                             ref={doorPaintedRef}
@@ -1185,7 +1060,7 @@ const DoorSection = ({
                             scale={[(side === 'right' && label !== 'THE STUDIO') ? -1 : 1, 1, 1]}
                         >
                             <planeGeometry args={[doorWidth, doorHeight]} />
-                            <meshBasicMaterial color="#fcf3c6"
+                            <meshBasicMaterial color="#ffffff" toneMapped={false}
                                 map={doorPaintedTexture}
                                 transparent={true}
                                 alphaTest={0.5}
@@ -1199,7 +1074,7 @@ const DoorSection = ({
                             scale={[(side === 'right' && label !== 'THE STUDIO') ? -1 : 1, 1, 1]}
                         >
                             <planeGeometry args={[doorWidth, doorHeight]} />
-                            <revealMaterial color="#fcf3c6"
+                            <revealMaterial color="#ffffff" toneMapped={false}
                                 ref={doorMaterialRef}
                                 map={doorTexture}
                                 transparent={true}
@@ -1209,6 +1084,8 @@ const DoorSection = ({
                             />
                         </mesh>
 
+                        <DoorShade active={isHovered || isOpen} side={side} width={doorWidth} height={doorHeight} position={[doorMeshX, -0.2, 0.004]} />
+
                         {/* Door Back Texture */}
                         <mesh
                             position={[doorMeshX, -0.2, -0.01]}
@@ -1216,12 +1093,12 @@ const DoorSection = ({
                             scale={[side === 'right' ? -1 : 1, 1, 1]}
                         >
                             <planeGeometry args={[doorWidth, doorHeight]} />
-                            <meshBasicMaterial color="#fcf3c6"
+                            <meshBasicMaterial color="#ffffff" toneMapped={false}
                                 map={doorBackTexture}
                                 transparent={true}
                                 alphaTest={0.1}
                                 roughness={0.8}
-                                side={THREE.DoubleSide}
+                                side={THREE.DoubleSide} forceSinglePass
                             />
                         </mesh>
 
@@ -1230,7 +1107,7 @@ const DoorSection = ({
                             {/* Painted handle (behind) - hidden after 2 frames */}
                             <mesh ref={handlePaintedRef} position={[side === 'left' ? -0.50 : 0.50, 0.14, -0.001]} scale={[side === 'right' ? -1 : 1, 1, 1]}>
                                 <planeGeometry args={[doorWidth, doorHeight]} />
-                                <meshBasicMaterial color="#fcf3c6"
+                                <meshBasicMaterial color="#ffffff" toneMapped={false}
                                     map={handlePaintedTexture}
                                     transparent={true}
                                     alphaTest={0.5}
@@ -1240,7 +1117,7 @@ const DoorSection = ({
                             {/* Sketch handle overlay (front) */}
                             <mesh position={[side === 'left' ? -0.50 : 0.50, 0.14, 0]} scale={[side === 'right' ? -1 : 1, 1, 1]}>
                                 <planeGeometry args={[doorWidth, doorHeight]} />
-                                <revealMaterial color="#fcf3c6"
+                                <revealMaterial color="#ffffff" toneMapped={false}
                                     ref={handleMaterialRef}
                                     map={handleTexture}
                                     transparent={true}

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 
-export default function RotatePhonePrompt() {
+export default function RotatePhonePrompt({ onShown }) {
   const [showPrompt, setShowPrompt] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
 
@@ -48,7 +48,13 @@ export default function RotatePhonePrompt() {
     } catch (e) {}
   };
 
-  if (!showPrompt || isDismissed) return null;
+  const shown = showPrompt && !isDismissed;
+  useEffect(() => {
+    onShown(shown);
+    return () => onShown(false);
+  }, [shown, onShown]);
+
+  if (!shown) return null;
 
   return (
     <div style={{
@@ -57,7 +63,7 @@ export default function RotatePhonePrompt() {
       left: 0,
       width: '100vw',
       height: '100vh',
-      backgroundColor: 'rgba(20, 20, 20, 0.92)',
+      backgroundColor: 'rgba(20, 20, 20, 0.94)',        // no blur behind it: that is worked out anew for every frame of the 3D scene
       color: 'white',
       display: 'flex',
       flexDirection: 'column',
@@ -65,8 +71,7 @@ export default function RotatePhonePrompt() {
       alignItems: 'center',
       zIndex: 999999,
       textAlign: 'center',
-      padding: '24px',
-      backdropFilter: 'blur(8px)'
+      padding: '24px'
     }}>
       <div style={{
         fontSize: '3.5rem',

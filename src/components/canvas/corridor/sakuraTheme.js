@@ -55,6 +55,26 @@ export const SAKURA = {
     },
 };
 
+// Photographed materials of the corridor itself (see public/textures/corridor/real/CREDITS.txt).
+// The entrance and the rooms keep the painted ones above.
+const real = (name) => `/textures/corridor/real/${name}.webp`;
+export const REAL = {
+    floor: real('floor'),
+    ceiling: real('ceiling'),
+    beam: real('beam'),
+    plaster: real('plaster'),
+    bay: real('bay'),
+    rail: real('rail'),
+    screens: [real('art_phoenix'), real('art_pine'), real('art_dragon')],
+    sky: real('sky'),
+    trees: real('trees'),
+    branch: real('branch'),
+    petal: real('petal'),
+    heroBodyNormal: real('hero_body_n'),
+    heroJeansNormal: real('hero_jeans_n'),
+    heroShadow: real('hero_shadow'),
+};
+
 // Camera limits while scrolling: where the entrance leaves the visitor, and just before the closed end gate.
 export const SCROLL_START_Z = 11;
 export const SCROLL_END_Z = -60;
@@ -76,3 +96,6 @@ export const SUN = [-1, 0.54, 0.3];
 export const FLOOR_Y = -1.75;
 const BAY_WIDTH = 3.7;
 export const bayCount = (width) => Math.max(1, Math.round(width / BAY_WIDTH));
+
+/** m; beyond that the cords of lanterns and name boards are thinner than a pixel */
+export const THREAD_SEEN = 20;

@@ -1,7 +1,9 @@
 import { useMemo, memo, Suspense, useEffect } from 'react';
 import { Text } from '@react-three/drei';
-import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
+import { SAKURA } from './sakuraTheme';
+import { useSakuraTextures } from './useSakuraTextures';
+import AnimationBackdrop from './AnimationBackdrop';
 
 // Eagerly import room components - textures are preloaded during the preloader phase
 import GalleryRoom from '../rooms/Gallery/GalleryRoom';
@@ -19,6 +21,8 @@ const ROOM_CONFIG = {
     roomDepth: 25
 };
 
+const VESTIBULE_TEXTURES = [SAKURA.floor, SAKURA.doorWallLeft, SAKURA.ceiling, SAKURA.baseboard];
+
 const SUBTITLES = {
     'THE GALLERY': 'Explore my creative projects',
     'THE STUDIO': 'Watch behind the scenes',
@@ -29,12 +33,19 @@ const SUBTITLES = {
 // Naturalny kafelek listwy: 1582x94px przy wysokości 0.15 → ~2.524 units szerokości
 const NATURAL_TILE_W = (1582 / 94) * 0.15;
 
-// Helper component for Studio so it doesn't block transitions while rendering via iframe
-const DummyStudioRoom = ({ onReady }) => {
-    useEffect(() => {
-        if (onReady) onReady();
-    }, [onReady]);
-    return null;
+// Plane whose brightness falls off smoothly from the lit end of the passage towards the door
+const litPlane = (width, height, axis, towardsLight) => {
+    const geometry = new THREE.PlaneGeometry(width, height, 10, 10);
+    const { position } = geometry.attributes;
+    const half = (axis === 'x' ? width : height) / 2;
+    const colors = new Float32Array(position.count * 3);
+    for (let i = 0; i < position.count; i++) {
+        const along = ((axis === 'x' ? position.getX(i) : position.getY(i)) / half) * towardsLight * 0.5 + 0.5;
+        const light = 0.42 + 0.68 * along * along;
+        colors.set([light * 1.04, light * 0.94, light * 0.82], i * 3);
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return geometry;
 };
 
 /**
@@ -49,10 +60,7 @@ const RoomInterior = memo(({ label, showRoom, onReady, isExiting }) => {
     const roomZ = -corridorDepth - roomDepth / 2;
 
     // Load corridor textures
-    const floorTexSrc = useTexture('/textures/corridor/floor_wood_tinted.webp');
-    const wallTexSrc = useTexture('/textures/corridor/wall_texture.webp');
-    const ceilingTexSrc = useTexture('/textures/corridor/ceiling_wood_panels.webp');
-    const bbTexSrc = useTexture('/textures/corridor/texturadoprogow.webp');
+    const [floorTexSrc, wallTexSrc, ceilingTexSrc, bbTexSrc] = useSakuraTextures(VESTIBULE_TEXTURES);
 
     // Memoize textured materials for mini-corridor
     const materials = useMemo(() => {
@@ -60,19 +68,19 @@ const RoomInterior = memo(({ label, showRoom, onReady, isExiting }) => {
         const floorTex = floorTexSrc.clone();
         floorTex.needsUpdate = true;
         floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
-        floorTex.repeat.set(corridorDepth / 2.5, corridorWidth / 2.5);
+        floorTex.repeat.set(corridorWidth / 7, corridorDepth / 14);
 
         // Left wall
         const wallTexL = wallTexSrc.clone();
         wallTexL.needsUpdate = true;
         wallTexL.wrapS = wallTexL.wrapT = THREE.RepeatWrapping;
-        wallTexL.repeat.set(corridorDepth / 2, corridorHeight / 2);
+        wallTexL.repeat.set(0.5, 1);
 
         // Right wall (same settings)
         const wallTexR = wallTexSrc.clone();
         wallTexR.needsUpdate = true;
         wallTexR.wrapS = wallTexR.wrapT = THREE.RepeatWrapping;
-        wallTexR.repeat.set(corridorDepth / 2, corridorHeight / 2);
+        wallTexR.repeat.set(0.5, 1);
 
         // Ceiling
         const ceilTex = ceilingTexSrc.clone();
@@ -93,13 +101,13 @@ const RoomInterior = memo(({ label, showRoom, onReady, isExiting }) => {
         bbRight.repeat.set(corridorDepth / NATURAL_TILE_W, 1);
 
         return {
-            corridorFloor: new THREE.MeshBasicMaterial({ color: '#ffffff',  map: floorTex, side: THREE.DoubleSide }),
-            corridorWallL: new THREE.MeshBasicMaterial({ color: '#fcf3c6',  map: wallTexL, side: THREE.DoubleSide }),
-            corridorWallR: new THREE.MeshBasicMaterial({ color: '#fcf3c6',  map: wallTexR, side: THREE.DoubleSide }),
-            corridorCeiling: new THREE.MeshBasicMaterial({ color: '#ffffff',  map: ceilTex, side: THREE.DoubleSide }),
-            bbLeft: new THREE.MeshBasicMaterial({ color: '#fcf3c6',  map: bbLeft, side: THREE.DoubleSide }),
-            bbRight: new THREE.MeshBasicMaterial({ color: '#fcf3c6',  map: bbRight, side: THREE.DoubleSide }),
-            threshold: new THREE.MeshBasicMaterial({ color: '#fcf3c6', 
+            corridorFloor: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: '#d8b8a4', map: floorTex, side: THREE.DoubleSide }),
+            corridorWallL: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: '#f3dcc4', map: wallTexL, side: THREE.DoubleSide }),
+            corridorWallR: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: '#f3dcc4', map: wallTexR, side: THREE.DoubleSide }),
+            corridorCeiling: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: '#c9a48e', map: ceilTex, side: THREE.DoubleSide }),
+            bbLeft: new THREE.MeshBasicMaterial({ toneMapped: false, color: '#ffffff', map: bbLeft, side: THREE.DoubleSide }),
+            bbRight: new THREE.MeshBasicMaterial({ toneMapped: false, color: '#ffffff', map: bbRight, side: THREE.DoubleSide }),
+            threshold: new THREE.MeshBasicMaterial({ toneMapped: false, color: '#ffffff', 
                 map: (() => {
                     const t = bbTexSrc.clone();
                     t.needsUpdate = true;
@@ -119,8 +127,10 @@ const RoomInterior = memo(({ label, showRoom, onReady, isExiting }) => {
 
     // Memoize geometries
     const geometries = useMemo(() => ({
-        corridorSideWall: new THREE.PlaneGeometry(corridorDepth, corridorHeight),
-        corridorFloorCeiling: new THREE.PlaneGeometry(corridorWidth, corridorDepth),
+        corridorSideWall: litPlane(corridorDepth, corridorHeight, 'x', 1),
+        corridorSideWallR: litPlane(corridorDepth, corridorHeight, 'x', -1),
+        corridorFloor: litPlane(corridorWidth, corridorDepth, 'y', 1),
+        corridorCeiling: litPlane(corridorWidth, corridorDepth, 'y', -1),
         corridorBaseboard: new THREE.PlaneGeometry(corridorDepth, 0.15),
         threshold: new THREE.PlaneGeometry(corridorWidth, 0.15),
         roomFloorCeiling: new THREE.PlaneGeometry(roomWidth, roomDepth),
@@ -152,7 +162,7 @@ const RoomInterior = memo(({ label, showRoom, onReady, isExiting }) => {
             <mesh
                 position={[corridorWidth / 2, 0, -halfDepth]}
                 rotation={[0, -Math.PI / 2, 0]}
-                geometry={geometries.corridorSideWall}
+                geometry={geometries.corridorSideWallR}
                 material={materials.corridorWallR}
             />
 
@@ -160,7 +170,7 @@ const RoomInterior = memo(({ label, showRoom, onReady, isExiting }) => {
             <mesh
                 position={[0, -corridorHeight / 2, -halfDepth]}
                 rotation={[-Math.PI / 2, 0, 0]}
-                geometry={geometries.corridorFloorCeiling}
+                geometry={geometries.corridorFloor}
                 material={materials.corridorFloor}
             />
 
@@ -168,7 +178,7 @@ const RoomInterior = memo(({ label, showRoom, onReady, isExiting }) => {
             <mesh
                 position={[0, corridorHeight / 2, -halfDepth]}
                 rotation={[Math.PI / 2, 0, 0]}
-                geometry={geometries.corridorFloorCeiling}
+                geometry={geometries.corridorCeiling}
                 material={materials.corridorCeiling}
             />
 
@@ -210,7 +220,7 @@ const RoomInterior = memo(({ label, showRoom, onReady, isExiting }) => {
                     ) : label === 'THE STUDIO' ? (
                         // === STUDIO SECTION (Rendered via IFrame in App.jsx) ===
                         <group position={[0, -0.5, -corridorDepth]}>
-                            <DummyStudioRoom onReady={onReady} />
+                            <AnimationBackdrop onReady={onReady} />
                         </group>
                     ) : label === 'THE ABOUT' ? (
                         // === NEW ABOUT ROOM ===

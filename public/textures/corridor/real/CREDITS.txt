@@ -1,0 +1,18 @@
+Sources of the photographed materials in this folder. All of them are free to use, also commercially.
+
+Wood, plaster, sky
+  Poly Haven (polyhaven.com), CC0: wood_floor, dark_wood, japanese_cedar_planks, beige_wall_001, champagne_castle_1
+
+Folding-screen paintings
+  The Cleveland Museum of Art, Open Access, CC0
+  art_phoenix  Phoenixes and Paulownia, late 1500s (1986.2.1)
+  art_pine     Birds and Flowers, late 1500s (1948.128.1)
+  art_dragon   Dragon, early to mid-1600s (1985.134.1)
+
+Cherry blossoms
+  Wikimedia Commons
+  branch       "Blossom-austria-spring (Unsplash)", CC0
+  trees        "Spring blossoms in Christchurch, New Zealand", public domain
+
+Lettering (src/components/canvas/corridor/cinzelBold.json)
+  Cinzel, Copyright 2020 The Cinzel Project Authors, SIL Open Font License 1.1 (openfontlicense.org)

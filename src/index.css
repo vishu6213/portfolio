@@ -227,16 +227,6 @@ section {
   display: inline-block;
 }
 
-/* Custom Interactive Cursor Rules */
-@media (hover: hover) and (pointer: fine) {
-  body {
-    cursor: none;
-  }
-  a, button, [role="button"] {
-    cursor: none;
-  }
-}
-
 /* Reduced Motion Settings */
 @media (prefers-reduced-motion: reduce) {
   html {

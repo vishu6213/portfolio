@@ -1,3 +1,57 @@
+export const additionalProjects = [
+  {
+    id: "vshu",
+    title: "Vshu",
+    category: "Developer workspace",
+    url: "https://www.vshu.dev/",
+    shortDescription: "Windows workspace for running coding agents in parallel, each with its own Git worktree, terminal and browser.",
+    tags: ["Git", "CLI", "Codex", "Claude Code"],
+    caseStudy: {
+      overview: "Vshu brings parallel coding sessions into one window on Windows.",
+      challenge: "Two agents editing the same checkout can overwrite each other’s work and leave a tangled diff.",
+      approach: "Give each task a separate Git worktree and keep its tools alongside the code.",
+      solution: "Each agent gets a terminal and browser for testing. A dedicated diff shows what changed before a merge.",
+      technologies: ["Git worktrees", "CLI", "Codex", "Claude Code"],
+      outcome: "Developers can test a fix while another agent builds a feature, then review each change independently."
+    }
+  },
+  {
+    id: "zyra",
+    title: "Zyra",
+    category: "AI desktop companion",
+    url: "https://zyra-website-orcin.vercel.app/",
+    shortDescription: "An animated desktop companion that talks in real time, remembers preferences and automates everyday tasks.",
+    tags: ["Live2D", "VRM", "ChromaDB", "Gemini"],
+    caseStudy: {
+      overview: "Zyra pairs an expressive desktop avatar with a voice assistant that can act on requests.",
+      challenge: "A desktop companion needs to follow a conversation, remember earlier requests and respond naturally.",
+      approach: "Combine two-way voice streaming with persistent memory and animated expressions.",
+      solution: "Zyra recalls preferences from ChromaDB and can search the web, find videos and control desktop apps.",
+      technologies: ["Live2D", "VRM", "ChromaDB", "Gemini", "Cloudflare Workers"],
+      outcome: "Users can pick up an earlier conversation and ask Zyra to carry out tasks by voice."
+    }
+  },
+  {
+    id: "codey",
+    title: "Codey",
+    category: "AI coding studio",
+    url: "https://vishu6213.github.io/codey-website/",
+    shortDescription: "A local-first coding studio with an editor, terminal and agent chat for writing, building and reviewing code.",
+    tags: ["SQLite", "Git", "Claude", "Gemini"],
+    caseStudy: {
+      overview: "Codey puts the editor, shell and AI conversations in a shared workspace for each repository.",
+      challenge: "Switching between models and tools makes it easy to lose the context behind a code change.",
+      approach: "Keep project history on disk and make past conversations, commands and snippets searchable.",
+      solution: "A SQLite vault stores project memory while coding agents refactor files, run builds and present side-by-side diffs.",
+      technologies: ["SQLite", "Git worktrees", "Claude", "Codex", "Gemini"],
+      outcome: "Developers can switch models, revisit earlier decisions and review changes without leaving the studio."
+    }
+  }
+].map(project => ({
+  ...project,
+  image: `/textures/gallery/evening/project_${project.id}.webp`
+}));
+
 export const projects = [
   {
     id: "neurobase",
@@ -46,5 +100,6 @@ export const projects = [
       technologies: ["React", "Next.js", "Firebase", "Tailwind CSS", "Recharts"],
       outcome: "A beautiful, premium productivity app that boosts team coordination speed, reduces meeting overhead, and provides project managers with instant visibility into sprint status."
     }
-  }
+  },
+  ...additionalProjects
 ];

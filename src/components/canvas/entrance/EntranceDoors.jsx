@@ -7,6 +7,8 @@ import '../shaders/RevealMaterial'; // Registers alpha-discard reveal shader
 import { playBackgroundMusic } from '../../../utils/audioManager';
 import { useAchievements } from '../../../context/AchievementsContext';
 import { isTouchDevice } from '../../../utils/deviceDetect';
+import InteractiveCat from './cat/InteractiveCat';
+import StreetLamp from './lamp/StreetLamp';
 
 // Use same font as App.jsx preload (Inter) - works reliably
 const FONT_URL = 'https://fonts.gstatic.com/s/inter/v12/UcCO3FwrK3iLTeHuS_fvQtMwCp50KnMw2boKoduKmMEVuLyfAZ9hjp-Ek-_EeA.woff';
@@ -23,7 +25,8 @@ const EntranceDoors = ({
     position = [0, 0, 22],
     onComplete,
     corridorHeight = 8, // Taller wall
-    corridorWidth = 15 // Wider wall
+    corridorWidth = 15, // Wider wall
+    welcome = false // true once the loading screen is gone
 }) => {
     const leftDoorRef = useRef();
     const rightDoorRef = useRef();
@@ -55,12 +58,12 @@ const EntranceDoors = ({
     const dummyTex = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
     const frameTexture = useTexture('/textures/doors/frame_sketch.webp');
-    const doorLeftTexture = useTexture('/textures/doors/door_left_sketch.webp');
-    const doorRightTexture = useTexture('/textures/doors/door_right_sketch.webp');
+    const doorLeftTexture = useTexture('/textures/doors/door_left_v2_sketch.webp');
+    const doorRightTexture = useTexture('/textures/doors/door_right_v2_sketch.webp');
 
     // Mobile optimization: Don't load painted textures or handles on phones
-    const doorRightPaintedTexture = useTexture(isMobileDevice ? dummyTex : '/textures/doors/door_right_painted.webp');
-    const doorLeftPaintedTexture = useTexture(isMobileDevice ? dummyTex : '/textures/doors/door_left_painted.webp');
+    const doorRightPaintedTexture = useTexture(isMobileDevice ? dummyTex : '/textures/doors/door_right_v2_painted.webp');
+    const doorLeftPaintedTexture = useTexture(isMobileDevice ? dummyTex : '/textures/doors/door_left_v2_painted.webp');
     const handleLeftTexture = useTexture('/textures/doors/handle_left_sketch.webp');
     const handleLeftPaintedTexture = useTexture(isMobileDevice ? dummyTex : '/textures/doors/handle_left_painted.webp');
     const handleRightTexture = useTexture('/textures/doors/handle_right_sketch.webp');
@@ -72,8 +75,6 @@ const EntranceDoors = ({
 
     const bricksTexture = useTexture('/textures/entrance/wall_bricks_2.webp');
     const stonePathTexture = useTexture('/textures/entrance/stone-path.webp');
-    // const catTexture = useTexture('/textures/entrance/cat_sketch.webp'); // Old side cat
-    const catFrontBodyTexture = useTexture('/textures/entrance/cat_front_body.webp');
     const windowSketchTexture = useTexture('/textures/entrance/window_sketch.webp');
     const avatarWindowTexture = useTexture('/textures/entrance/avatar_window.webp');
     const treeTexture = useTexture('/textures/entrance/tree_sketch_green.webp');
@@ -85,10 +86,6 @@ const EntranceDoors = ({
     const inkSplashTexture = useTexture('/images/ink-splash.webp');
     const speechBubbleTexture = useTexture('/textures/entrance/speech_bubble.webp');
 
-    // Cat Ref
-    const leftPupilRef = useRef();
-    const rightPupilRef = useRef();
-    const catGroupRef = useRef(); // To get world position for tracking
     const bugRef = useRef();
 
     // Bug Click Animation State
@@ -466,30 +463,6 @@ const EntranceDoors = ({
 
 
 
-    // --- Cat Eye Tracking Logic ---
-    useFrame((state) => {
-        if (!leftPupilRef.current || !rightPupilRef.current) return;
-
-        // Mouse position in normalized device reference (-1 to +1)
-        const { x, y } = state.pointer;
-
-        // Configuration
-        const MAX_EYE_MOVEMENT = 0.015; // How far pupils can move from center
-
-        // Simple mapping
-        const targetX = x * MAX_EYE_MOVEMENT * 2;
-        const targetY = y * MAX_EYE_MOVEMENT * 2;
-
-        // Smoothly interpolate current pupil position to target
-        // Left Eye Original: [-0.063, 0.27]
-        leftPupilRef.current.position.x = THREE.MathUtils.lerp(leftPupilRef.current.position.x, -0.075 + targetX, 0.1);
-        leftPupilRef.current.position.y = THREE.MathUtils.lerp(leftPupilRef.current.position.y, 0.28 + targetY, 0.1);
-
-        // Right Eye Original: [0.0615, 0.27]
-        rightPupilRef.current.position.x = THREE.MathUtils.lerp(rightPupilRef.current.position.x, 0.043 + targetX, 0.1);
-        rightPupilRef.current.position.y = THREE.MathUtils.lerp(rightPupilRef.current.position.y, 0.28 + targetY, 0.1);
-    });
-
     // --- Mouse Swinging Animation ---
     const mousePivotRef = useRef();
     useFrame(({ clock }) => {
@@ -672,49 +645,6 @@ const EntranceDoors = ({
 
             {/* LEFT DOOR */}
             <group ref={leftDoorRef} position={[-doorWidth, doorCenterY, 0]}>
-                {/* Custom Stickers to cover old tech stack stickers - LEFT DOOR */}
-                <group position={[doorWidth / 2, 0.45, 0.091]}>
-                    <mesh position={[0.01, -0.01, -0.002]}>
-                        <planeGeometry args={[0.73, 0.38]} />
-                        <meshBasicMaterial color="#311059" transparent opacity={0.7} />
-                    </mesh>
-                    <mesh position={[0, 0, -0.001]}>
-                        <planeGeometry args={[0.7, 0.35]} />
-                        <meshBasicMaterial color="#fcf3c6" />
-                    </mesh>
-                    <Text
-                        position={[0, 0.02, 0.001]}
-                        fontSize={0.075}
-                        color="#311059"
-                        anchorX="center"
-                        anchorY="middle"
-                        font="/fonts/CabinSketch-Bold.ttf"
-                    >
-                        AdSense 🪙
-                    </Text>
-                </group>
-
-                <group position={[doorWidth / 2, -0.45, 0.091]}>
-                    <mesh position={[0.01, -0.01, -0.002]}>
-                        <planeGeometry args={[0.73, 0.38]} />
-                        <meshBasicMaterial color="#311059" transparent opacity={0.7} />
-                    </mesh>
-                    <mesh position={[0, 0, -0.001]}>
-                        <planeGeometry args={[0.7, 0.35]} />
-                        <meshBasicMaterial color="#fcf3c6" />
-                    </mesh>
-                    <Text
-                        position={[0, 0.02, 0.001]}
-                        fontSize={0.07}
-                        color="#311059"
-                        anchorX="center"
-                        anchorY="middle"
-                        font="/fonts/CabinSketch-Bold.ttf"
-                    >
-                        vishvajeet
-                    </Text>
-                </group>
-
                 {/* Solid 3D Door Body with edge texture */}
                 <mesh
                     position={[doorWidth / 2, 0, 0.06]}
@@ -796,49 +726,6 @@ const EntranceDoors = ({
 
             {/* RIGHT DOOR */}
             <group ref={rightDoorRef} position={[doorWidth, doorCenterY, 0]}>
-                {/* Custom Stickers to cover old tech stack stickers - RIGHT DOOR */}
-                <group position={[-doorWidth / 2, 0.45, 0.091]}>
-                    <mesh position={[0.01, -0.01, -0.002]}>
-                        <planeGeometry args={[0.73, 0.38]} />
-                        <meshBasicMaterial color="#311059" transparent opacity={0.7} />
-                    </mesh>
-                    <mesh position={[0, 0, -0.001]}>
-                        <planeGeometry args={[0.7, 0.35]} />
-                        <meshBasicMaterial color="#fcf3c6" />
-                    </mesh>
-                    <Text
-                        position={[0, 0.02, 0.001]}
-                        fontSize={0.075}
-                        color="#311059"
-                        anchorX="center"
-                        anchorY="middle"
-                        font="/fonts/CabinSketch-Bold.ttf"
-                    >
-                        AI Engineer
-                    </Text>
-                </group>
-
-                <group position={[-doorWidth / 2, -0.45, 0.091]}>
-                    <mesh position={[0.01, -0.01, -0.002]}>
-                        <planeGeometry args={[0.73, 0.38]} />
-                        <meshBasicMaterial color="#311059" transparent opacity={0.7} />
-                    </mesh>
-                    <mesh position={[0, 0, -0.001]}>
-                        <planeGeometry args={[0.7, 0.35]} />
-                        <meshBasicMaterial color="#fcf3c6" />
-                    </mesh>
-                    <Text
-                        position={[0, 0.02, 0.001]}
-                        fontSize={0.07}
-                        color="#311059"
-                        anchorX="center"
-                        anchorY="middle"
-                        font="/fonts/CabinSketch-Bold.ttf"
-                    >
-                        Web Dev 💻
-                    </Text>
-                </group>
-
                 {/* Solid 3D Door Body with edge texture */}
                 <mesh
                     position={[-doorWidth / 2, 0, 0.06]}
@@ -954,7 +841,7 @@ const EntranceDoors = ({
             </group>
 
             {/* VINTAGE STREET LAMP (Left Side Foreground) */}
-            <AnimatedStreetLamp position={[-3.8, floorY + 2.2, 0.8]} texture={lampTexture} />
+            <StreetLamp floorY={floorY} texture={lampTexture} />
 
             {/* DUCK POT (Right Side - Under Window) */}
             <group position={[2.5, floorY + 0.45, 0.4]}>
@@ -1072,39 +959,8 @@ const EntranceDoors = ({
 
             {/* Left Side Tree & Mouse have been removed */}
 
-            {/* CAT SKETCH (Front Facing) */}
-            <group position={[-1.5, floorY + 0.6, 0.8]} ref={catGroupRef}>
-                {/* Body */}
-                <mesh>
-                    <planeGeometry args={[1.5, 1.5]} />
-                    <meshBasicMaterial color="#b0b0b8"
-                        map={catFrontBodyTexture}
-                        transparent={true}
-                        alphaTest={0.01}
-                        depthWrite={false}
-                    />
-                </mesh>
-
-                {/* Left Pupil */}
-                <mesh
-                    ref={leftPupilRef}
-                    position={[-0.063, 0.27, -0.02]} // Behind cat
-                >
-                    <circleGeometry args={[0.020, 32]} />
-                    <meshBasicMaterial color="#d4f067" />
-                    {/* Oval Scale */}
-                    <group scale={[0.8, 1.2, 1]} />
-                </mesh>
-
-                {/* Right Pupil */}
-                <mesh
-                    ref={rightPupilRef}
-                    position={[0.0615, 0.27, -0.02]} // Behind cat
-                >
-                    <circleGeometry args={[0.020, 32]} />
-                    <meshBasicMaterial color="#d4f067" />
-                </mesh>
-            </group>
+            {/* INTERACTIVE CAT - greets visitors, follows the pointer, reacts to clicks */}
+            <InteractiveCat floorY={floorY} doorOpen={isOpen} welcome={welcome} />
 
         </group>
     );
@@ -1212,44 +1068,6 @@ const SingleBird = ({ position, scale, offset, texture }) => {
                 depthWrite={false}
             />
         </mesh>
-    );
-};
-
-/**
- * AnimatedStreetLamp - Vintage double-lantern street lamp
- */
-const AnimatedStreetLamp = ({ position, texture }) => {
-    const lampLight1Ref = useRef();
-    const lampLight2Ref = useRef();
-
-    useFrame((state) => {
-        const t = state.clock.getElapsedTime();
-        // Subtle flickering and breathing for realistic point lights
-        const flicker = Math.random() * 0.05;
-        const breath = Math.sin(t * 1.5) * 0.15;
-        const intensity = 1.0 + breath + flicker;
-
-        if (lampLight1Ref.current) lampLight1Ref.current.intensity = intensity * 1.4;
-        if (lampLight2Ref.current) lampLight2Ref.current.intensity = intensity * 1.0;
-    });
-
-    return (
-        <group position={position}>
-            {/* The Lamp Post Mesh (Transparent Alpha Cutout) */}
-            <mesh position={[0, 0, 0]} scale={[4.5, 4.5, 1]}>
-                <planeGeometry args={[1, 1]} />
-                <meshBasicMaterial
-                    map={texture}
-                    transparent={true}
-                    alphaTest={0.01}
-                    depthWrite={false}
-                />
-            </mesh>
-
-            {/* Dynamic Point Lights illuminating the brick wall naturally */}
-            <pointLight ref={lampLight1Ref} color="#ffaa33" distance={8} decay={2} intensity={1.4} position={[-0.22, 1.28, 0.5]} />
-            <pointLight ref={lampLight2Ref} color="#ffbb44" distance={6} decay={2} intensity={1.0} position={[0.52, 0.38, 0.5]} />
-        </group>
     );
 };
 

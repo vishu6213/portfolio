@@ -155,7 +155,7 @@ const StoryMilestone = ({
                     color={styles.decorColor}
                     transparent
                     opacity={0}
-                    side={THREE.DoubleSide}
+                    side={THREE.DoubleSide} forceSinglePass
                 />
             </mesh>
 
@@ -198,7 +198,7 @@ const StoryMilestone = ({
                         color="#cccccc"
                         transparent
                         opacity={0}
-                        side={THREE.DoubleSide}
+                        side={THREE.DoubleSide} forceSinglePass
                     />
                 </mesh>
             )}

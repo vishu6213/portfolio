@@ -1,4 +1,5 @@
 import { useScene } from '../../context/SceneContext';
+import { SKILLS } from '../canvas/rooms/About/story/skills';
 import { useGalleryProjects, useStudioContent, useAwards } from '../../hooks/useSanityData';
 import '../../styles/ScreenReaderOverlay.scss';
 
@@ -95,6 +96,18 @@ const ScreenReaderOverlay = () => {
                                         </ul>
                                     </section>
                                 )}
+                                <section>
+                                    <h4>My Journey</h4>
+                                    <ul>
+                                        <li>Web Designer, 2025 to now</li>
+                                        <li>AI Engineer, 2022 to now</li>
+                                        <li>ServiceNow AI Engineer</li>
+                                    </ul>
+                                </section>
+                                <section>
+                                    <h4>My Skills</h4>
+                                    <p>{SKILLS.map(({ name }) => name).join(', ')}</p>
+                                </section>
                             </div>
                         )}
                         {currentRoom === 'gallery' && (

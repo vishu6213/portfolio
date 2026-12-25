@@ -134,6 +134,50 @@
         }
     }
 
+    // The prompt over the moonlit entrance: smoked glass and gold instead of torn paper
+    &.interactive {
+        bottom: 26px;
+        padding: 7px 16px;
+        clip-path: none;
+        border-radius: 26px;
+        width: max-content;
+        max-width: calc(100vw - 32px);
+        border: 1px solid rgba(255, 196, 120, 0.32);
+        background: rgba(12, 9, 22, 0.58);
+        backdrop-filter: blur(10px);
+        filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.5));
+
+        &::before,
+        .popup-border {
+            display: none;
+        }
+
+        .text-content .title {
+            display: none;
+        }
+
+        .text-content .description {
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: 11px;
+            letter-spacing: 0.02em;
+            color: rgba(255, 236, 214, 0.86);
+
+            .inline-sound-toggle {
+                font-family: inherit;
+                font-size: inherit;
+                text-decoration: none;
+
+                &.on {
+                    color: #ffc878;
+                }
+
+                &.off {
+                    color: rgba(255, 236, 214, 0.5);
+                }
+            }
+        }
+    }
+
     @keyframes popupEnter {
         from {
             opacity: 0;

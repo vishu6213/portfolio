@@ -1,309 +1,58 @@
-import { useRef, useState, useEffect } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
-import { usePerformance } from '../../../context/PerformanceContext';
 
-/**
- * Doodles Component - Hand-drawn Sketch Elements
- * 
- * WOW Effects for Awwwards SOTD:
- * - Sketchy paper elements (paper ball, airplane, pencil, coffee)
- * - Floating animations with physics-like feel
- * - Consistent hand-drawn aesthetic
- * - (Interaction removed for performance)
- */
+/* A sheet folded into a dart: two wings and the keel below them. Every face has its own flat normal. */
+const foldPaper = () => {
+    const nose = [0, 0, 0.26], tail = [0, 0.012, -0.20], keel = [0, -0.075, -0.17];
+    const wing = (side) => [side * 0.155, 0.045, -0.20];
+    const inner = (side) => [side * 0.018, 0.016, -0.20];
+    const faces = [[nose, wing(-1), inner(-1)], [nose, inner(1), wing(1)], [nose, inner(-1), keel], [nose, keel, inner(1)], [nose, tail, inner(1)]];
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(faces.flat(2), 3));
+    geometry.computeVertexNormals();
+    return geometry;
+};
+
+/** A paper airplane gliding in loops beside the character. */
 const Doodles = () => {
-    const groupRef = useRef();
-    const { tier } = usePerformance();
-    const isLowTier = tier === 'LOW';
-
-    // Load all sketch textures
-    const textures = useTexture({
-        paperBall: '/textures/corridor/decorations/paper_ball.webp',
-        paperAirplane: '/textures/corridor/decorations/paper_airplane.webp',
-        pencil: '/textures/corridor/decorations/pencil.webp',
-        coffeeCup: '/textures/corridor/decorations/coffee_cup.webp',
-    });
-
-    // Set color space for all textures
-    Object.values(textures).forEach(tex => {
-        tex.colorSpace = THREE.SRGBColorSpace;
-    });
-
-    return (
-        <group ref={groupRef}>
-            {/* Paper Airplane - BIGGER, above head */}
-            <SketchElement
-                texture={textures.paperAirplane}
-                position={[0.5, 0.8, 0.3]}
-                scale={0.55}
-                rotationSpeed={0.15}
-                floatSpeed={0.7}
-                floatAmount={0.04}
-            />
-
-            {/* Paper Ball - BIGGER, lower left near creative developer */}
-            <SketchElement
-                texture={textures.paperBall}
-                position={[-0.9, -0.7, 0.4]}
-                scale={0.4}
-                rotationSpeed={0.4}
-                floatSpeed={0.5}
-                floatAmount={0.02}
-            />
-
-            {/* Second Paper Ball - upper left, bigger */}
-            <SketchElement
-                texture={textures.paperBall}
-                position={[-1.3, 0.5, -0.2]}
-                scale={0.3}
-                rotationSpeed={-0.3}
-                floatSpeed={0.6}
-                floatAmount={0.03}
-            />
-
-            {/* Pencil - BIGGER, under creative developer */}
-            <SketchElement
-                texture={textures.pencil}
-                position={[0.7, -0.8, 0.5]}
-                scale={0.5}
-                rotationSpeed={0.1}
-                floatSpeed={0.4}
-                floatAmount={0.02}
-                initialRotation={-0.4}
-            />
-
-            {/* Coffee Cup - bigger, upper right */}
-            <SketchElement
-                texture={textures.coffeeCup}
-                position={[1.2, 0.6, -0.1]}
-                scale={0.35}
-                rotationSpeed={0.05}
-                floatSpeed={0.35}
-                floatAmount={0.025}
-            />
-
-            {/* Minor decorative elements - HIDDEN on LOW tier for performance */}
-            {!isLowTier && (
-                <>
-                    {/* Animated hand-drawn stars */}
-                    <AnimatedStar position={[-1.5, 1.2, 0]} scale={0.1} speed={0.4} />
-                    <AnimatedStar position={[1.6, 0.8, -0.5]} scale={0.08} speed={0.5} />
-                    <AnimatedStar position={[-1.2, 0.1, 0.5]} scale={0.06} speed={0.3} />
-                    <AnimatedStar position={[1.3, 1.4, -1]} scale={0.07} speed={0.6} />
-
-                    {/* Hand-drawn circles */}
-                    <DoodleCircle position={[1.2, -0.2, 0.2]} scale={0.05} />
-                    <DoodleCircle position={[-1.3, 1.0, 0.3]} scale={0.04} />
-
-                    {/* Squiggly decorative lines */}
-                    <Squiggle position={[-1.6, 0.5, -0.3]} rotation={0.2} />
-                    <Squiggle position={[1.4, 0.3, 0.2]} rotation={-0.3} />
-
-                    {/* Thought bubble near avatar */}
-                    <ThoughtBubble position={[0.9, 0.7, 0.5]} />
-                </>
-            )}
-        </group>
-    );
-};
-
-/**
- * Sketch Element - textured 2D element with floating animation
- */
-const SketchElement = ({
-    texture,
-    position,
-    scale = 0.3,
-    rotationSpeed = 0.1,
-    floatSpeed = 0.5,
-    floatAmount = 0.03,
-    initialRotation = 0
-}) => {
     const ref = useRef();
-    const [dimensions, setDimensions] = useState({ width: 1, height: 1 });
+    const { geometry, material } = useMemo(() => ({
+        geometry: foldPaper(),
+        material: new THREE.ShaderMaterial({
+            side: THREE.DoubleSide,
+            toneMapped: false,
+            vertexShader: /* glsl */`
+                varying vec3 vN, vAt;
+                void main() {
+                    vN = mat3(modelMatrix) * normal;
+                    vAt = position;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                }`,
+            fragmentShader: /* glsl */`
+                varying vec3 vN, vAt;
+                void main() {
+                    // thin paper: lit by the balcony, and some of that light shines through to the other side
+                    float sun = dot(normalize(vN), normalize(vec3(-0.80, 0.50, 0.30)));
+                    float light = 0.50 + 0.46 * abs(sun) + 0.10 * max(sun, 0.0);
+                    float crease = smoothstep(0.0, 0.008, abs(vAt.x) - 0.002);
+                    gl_FragColor = vec4(vec3(0.98, 0.94, 0.87) * light * mix(0.86, 1.0, crease), 1.0);
+                    #include <colorspace_fragment>
+                }`,
+        }),
+    }), []);
+    useEffect(() => () => { geometry.dispose(); material.dispose(); }, [geometry, material]);
 
-    // Calculate dimensions from texture
-    useEffect(() => {
-        if (texture.image) {
-            const aspectRatio = texture.image.width / texture.image.height;
-            setDimensions({
-                width: scale * aspectRatio,
-                height: scale
-            });
-        }
-    }, [texture, scale]);
-
-    useFrame((state) => {
+    useFrame(({ clock }) => {
         if (!ref.current) return;
-
-        const time = state.clock.elapsedTime;
-
-        // Simple gentle float
-        ref.current.position.y = position[1] + Math.sin(time * floatSpeed + position[0]) * floatAmount;
-
-        // Rotation animation
-        ref.current.rotation.z = initialRotation + Math.sin(time * rotationSpeed) * 0.1;
-
-        // Subtle scale pulse
-        const pulse = 1 + Math.sin(time * 1.5 + position[0] * 2) * 0.03;
-        ref.current.scale.setScalar(pulse);
+        const t = clock.elapsedTime * 0.8;
+        ref.current.position.set(1.05 + Math.sin(t) * 0.34, 0.45 + Math.sin(t * 2) * 0.13, 0.1 + Math.cos(t) * 0.25);
+        // nose along the path, leaning into the turn
+        const vx = Math.cos(t) * 0.34, vy = Math.cos(t * 2) * 0.26, vz = -Math.sin(t) * 0.25;
+        ref.current.rotation.set(-Math.atan2(vy, Math.hypot(vx, vz)) * 0.6, Math.atan2(vx, vz), -0.45 - Math.sin(t * 2) * 0.12, 'YXZ');
     });
 
-    return (
-        <group ref={ref} position={position}>
-            {/* Shadow layer */}
-            <mesh position={[0.01, -0.01, -0.01]}>
-                <planeGeometry args={[dimensions.width, dimensions.height]} />
-                <meshBasicMaterial color="#fcf3c6"
-                    map={texture}
-                    transparent={true}
-                    opacity={0.15}
-                    side={THREE.DoubleSide}
-                    depthWrite={false}
-                    alphaTest={0.5}
-                />
-            </mesh>
-            {/* Main element */}
-            <mesh>
-                <planeGeometry args={[dimensions.width, dimensions.height]} />
-                <meshBasicMaterial color="#fcf3c6"
-                    map={texture}
-                    transparent={true}
-                    side={THREE.DoubleSide}
-                    depthWrite={false}
-                    alphaTest={0.5}
-                />
-            </mesh>
-        </group>
-    );
-};
-
-
-/**
- * Animated rotating star - hand-drawn style
- */
-const AnimatedStar = ({ position, scale = 0.1, speed = 0.5 }) => {
-    const ref = useRef();
-
-    useFrame((state) => {
-        if (ref.current) {
-            const time = state.clock.elapsedTime;
-            ref.current.rotation.z = time * speed;
-            ref.current.position.y = position[1] + Math.sin(time * 0.8 + position[0]) * 0.03;
-            ref.current.scale.setScalar(scale * (1 + Math.sin(time * 2) * 0.15));
-        }
-    });
-
-    return (
-        <group ref={ref} position={position} scale={scale}>
-            {[0, 1, 2, 3].map((i) => (
-                <mesh key={i} rotation={[0, 0, (i * Math.PI) / 4]}>
-                    <planeGeometry args={[1, 0.12]} />
-                    <meshBasicMaterial color="#2a2a2a" transparent opacity={0.7} side={2} />
-                </mesh>
-            ))}
-        </group>
-    );
-};
-
-/**
- * Squiggly hand-drawn line
- */
-const Squiggle = ({ position, rotation = 0 }) => {
-    const ref = useRef();
-
-    useFrame((state) => {
-        if (ref.current) {
-            const time = state.clock.elapsedTime;
-            ref.current.position.x = position[0] + Math.sin(time * 0.5) * 0.02;
-        }
-    });
-
-    return (
-        <group ref={ref} position={position} rotation={[0, 0, rotation]}>
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-                <mesh key={i} position={[i * 0.07, Math.sin(i * 1.5) * 0.035, 0]}>
-                    <circleGeometry args={[0.015, 8]} />
-                    <meshBasicMaterial color="#444" transparent opacity={0.5} />
-                </mesh>
-            ))}
-        </group>
-    );
-};
-
-/**
- * Hand-drawn circle with pulsing animation
- */
-const DoodleCircle = ({ position, scale = 0.08 }) => {
-    const ref = useRef();
-
-    useFrame((state) => {
-        if (ref.current) {
-            const time = state.clock.elapsedTime;
-            const pulse = 1 + Math.sin(time * 2) * 0.1;
-            ref.current.scale.setScalar(scale * pulse);
-        }
-    });
-
-    return (
-        <mesh ref={ref} position={position}>
-            <ringGeometry args={[0.6, 1, 12]} />
-            <meshBasicMaterial color="#333" transparent opacity={0.4} side={2} />
-        </mesh>
-    );
-};
-
-/**
- * Thought bubble - comic style with animated content
- */
-const ThoughtBubble = ({ position }) => {
-    const ref = useRef();
-    const contentRef = useRef();
-
-    useFrame((state) => {
-        if (ref.current) {
-            const time = state.clock.elapsedTime;
-            ref.current.position.y = position[1] + Math.sin(time * 0.6) * 0.02;
-        }
-
-        if (contentRef.current) {
-            // Pulsing content inside bubble
-            const pulse = 0.8 + Math.sin(state.clock.elapsedTime * 3) * 0.2;
-            contentRef.current.material.opacity = pulse;
-        }
-    });
-
-    return (
-        <group ref={ref} position={position}>
-            {/* Main bubble */}
-            <mesh>
-                <circleGeometry args={[0.12, 16]} />
-                <meshBasicMaterial color="#fff" />
-            </mesh>
-            <mesh>
-                <ringGeometry args={[0.11, 0.13, 16]} />
-                <meshBasicMaterial color="#333" />
-            </mesh>
-
-            {/* Small bubbles leading to main */}
-            <mesh position={[-0.1, -0.1, 0]}>
-                <circleGeometry args={[0.035, 8]} />
-                <meshBasicMaterial color="#fff" />
-            </mesh>
-            <mesh position={[-0.1, -0.1, 0]}>
-                <ringGeometry args={[0.03, 0.04, 8]} />
-                <meshBasicMaterial color="#333" />
-            </mesh>
-
-            {/* Content inside bubble - code icon */}
-            <mesh ref={contentRef} position={[0, 0, 0.01]}>
-                <planeGeometry args={[0.05, 0.06]} />
-                <meshBasicMaterial color="#111111" transparent opacity={0.9} />
-            </mesh>
-        </group>
-    );
+    return <mesh ref={ref} geometry={geometry} material={material} scale={0.7} />;
 };
 
 export default Doodles;

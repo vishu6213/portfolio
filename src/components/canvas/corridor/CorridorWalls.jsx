@@ -1,7 +1,12 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useTexture } from '@react-three/drei';
+import { REAL } from './sakuraTheme';
+import { CeilingBeams } from './SakuraFx';
+import { BalconyWall, SunlitFloor } from './SakuraBalcony';
+import ScreenWall from './ScreenWall';
+import { inDaylight } from './corridorLight';
 
 // Import constants to match CorridorSegment logic
 // Note: In a real project these might be in a shared config file.
@@ -78,26 +83,24 @@ const DoorWallSegment = ({ position, baseRotationY, width, corridorHeight, wallT
 const CorridorWalls = ({ zStart = 10, length = 80, doorPositions = [], zClip = 100000 }) => {
     const corridorHeight = 3.5;
 
-    // =============================================
-    // USTAWIENIA PODŁOGI (FLOOR SETTINGS)
-    // =============================================
-    // Tekstura kawałka podłogi - ręcznie rysowane deski (warm wood tinted)
-    const floorTexture = useTexture('/textures/corridor/floor_wood_tinted.webp');
-    floorTexture.wrapS = floorTexture.wrapT = THREE.ClampToEdgeWrapping;
-
-    // Tekstura listwy przypodłogowej (baseboards)
-    // Wymiary obrazka: 1582 x 94 px → aspect ratio 16.83:1
-    const baseboardTexture = useTexture('/textures/corridor/texturadoprogow.webp');
-    baseboardTexture.wrapS = baseboardTexture.wrapT = THREE.RepeatWrapping;
-    baseboardTexture.colorSpace = THREE.SRGBColorSpace;
-
-    // Load wall texture
-    const wallTexture = useTexture('/textures/corridor/wall_wood_panels.webp');
-    wallTexture.wrapS = wallTexture.wrapT = THREE.RepeatWrapping;
-
     // Load ceiling texture
-    const ceilingTexture = useTexture('/textures/corridor/ceiling_wood_panels.webp');
-    ceilingTexture.wrapS = ceilingTexture.wrapT = THREE.RepeatWrapping;
+    const ceilingTexture = useTexture(REAL.ceiling);
+    if (ceilingTexture.repeat.x !== 2) {
+        ceilingTexture.wrapS = ceilingTexture.wrapT = THREE.RepeatWrapping;
+        ceilingTexture.repeat.set(2, 3);
+        ceilingTexture.colorSpace = THREE.SRGBColorSpace;
+        ceilingTexture.anisotropy = 8;
+        ceilingTexture.needsUpdate = true;
+    }
+    const ceilingMaterial = useMemo(() => {
+        const material = new THREE.MeshBasicMaterial({ map: ceilingTexture, toneMapped: false, side: THREE.DoubleSide });
+        material.userData.uniforms = { uTime: { value: 0 } };
+        // the beams, 2 apart, keep the light from the boards beside them
+        return inDaylight(material, /* glsl */`
+            float toBeam = abs(fract(vRoom.z / 2.0 + 0.5) - 0.5) * 2.0 - 0.11;
+            diffuseColor.rgb *= mix(0.60, 1.18, smoothstep(0.0, 0.55, toBeam));`, 'ceiling');
+    }, [ceilingTexture]);
+    useEffect(() => () => ceilingMaterial.dispose(), [ceilingMaterial]);
 
     // Calculate effective geometry based on clipping
     // We only render from Math.min(zStart, zClip) down to (zStart - length)
@@ -262,111 +265,14 @@ const CorridorWalls = ({ zStart = 10, length = 80, doorPositions = [], zClip = 1
     const leftSegments = useMemo(() => generateWallSegments('left'), [effectiveStart, effectiveLength, doorPositions]);
     const rightSegments = useMemo(() => generateWallSegments('right'), [effectiveStart, effectiveLength, doorPositions]);
 
+    const balconySpans = useMemo(() => leftSegments.filter((s) => s.type === 'filler').map((s) => ({
+        high: s.position[2] + s.width / 2,
+        low: s.position[2] - s.width / 2,
+    })), [leftSegments]);
+
     return (
         <group>
-            {/* =============================================
-                PODŁOGA - Kafelki (FLOOR TILES)
-                =============================================
-                Każdy kafelek jest płaskim plane z teksturą kawalekpodlogi.png
-                Co drugi kafelek jest obrócony o 180° i lustrzanie odbity
-                żeby fajnie się łączyły ze sobą.
-                
-                USTAWIENIA DO RĘCZNEJ REGULACJI:
-                - TILE_LENGTH: długość jednego kafelka (w unitach 3D)
-                - TILE_WIDTH: szerokość (powinna pasować do korytarza = 7)
-                - FLOOR_START_OFFSET: przesunięcie startu podłogi
-            */}
-            {(() => {
-                // ===== REGULACJA KAFELKÓW PODŁOGI =====
-                const TILE_LENGTH = 10;          // Długość jednego kafelka wzdłuż korytarza
-                const CENTER_WIDTH = 5;          // Szerokość środkowego pasa (węższe deski = ładniej)
-                const SIDE_WIDTH = 1;            // Szerokość bocznych pasów po lewej i prawej
-                const FLOOR_START_OFFSET = 2;    // Offset startu (+ = dalej, - = bliżej kamery)
-
-                // Przycięte tekstury do bocznych pasów (ta sama skala co środek, nie rozciągnięte!)
-                // UV repeat = jaki ułamek tekstury pokazać (SIDE_WIDTH / CENTER_WIDTH)
-                const uvFraction = SIDE_WIDTH / CENTER_WIDTH; // np. 1/5 = 0.2 → 20% tekstury
-
-                const leftSideTexture = floorTexture.clone();
-                leftSideTexture.needsUpdate = true;
-                leftSideTexture.repeat.set(1, uvFraction);    // Pełna długość, przycięta szerokość
-                leftSideTexture.offset.set(0, 0);             // Lewa krawędź tekstury
-
-                const rightSideTexture = floorTexture.clone();
-                rightSideTexture.needsUpdate = true;
-                rightSideTexture.repeat.set(1, uvFraction);
-                rightSideTexture.offset.set(0, 1 - uvFraction); // Prawa krawędź tekstury
-
-                const tiles = [];
-                const floorY = -corridorHeight / 2;
-                const segmentEndZ = effectiveStart - effectiveLength;
-
-                const firstTileIndex = Math.floor(effectiveStart / TILE_LENGTH);
-                let tileZ = firstTileIndex * TILE_LENGTH - TILE_LENGTH / 2 + FLOOR_START_OFFSET;
-
-                while (tileZ + TILE_LENGTH / 2 > segmentEndZ) {
-                    const globalTileIndex = Math.round(tileZ / TILE_LENGTH);
-                    const isMirrored = Math.abs(globalTileIndex) % 2 === 1;
-
-                    // --- Środkowy pas podłogi ---
-                    tiles.push(
-                        <mesh
-                            key={`floor-center-${tileZ.toFixed(1)}`}
-                            position={[0, floorY, tileZ]}
-                            rotation={[-Math.PI / 2, 0, Math.PI / 2 + (isMirrored ? Math.PI : 0)]}
-                            scale={[isMirrored ? -1 : 1, 1, 1]}
-                        >
-                            <planeGeometry args={[TILE_LENGTH, CENTER_WIDTH]} />
-                            <meshBasicMaterial color="#ffffff"
-                                map={floorTexture}
-                                side={THREE.DoubleSide}
-                                roughness={1}
-                                metalness={0}
-                            />
-                        </mesh>
-                    );
-
-                    // --- Lewy pas podłogi (przycięta tekstura, nie rozciągnięta!) ---
-                    tiles.push(
-                        <mesh
-                            key={`floor-left-${tileZ.toFixed(1)}`}
-                            position={[-(CENTER_WIDTH / 2 + SIDE_WIDTH / 2), floorY, tileZ]}
-                            rotation={[-Math.PI / 2, 0, Math.PI / 2 + (isMirrored ? Math.PI : 0)]}
-                            scale={[isMirrored ? -1 : 1, 1, 1]}
-                        >
-                            <planeGeometry args={[TILE_LENGTH, SIDE_WIDTH]} />
-                            <meshBasicMaterial color="#ffffff"
-                                map={leftSideTexture}
-                                side={THREE.DoubleSide}
-                                roughness={1}
-                                metalness={0}
-                            />
-                        </mesh>
-                    );
-
-                    // --- Prawy pas podłogi (przycięta tekstura, nie rozciągnięta!) ---
-                    tiles.push(
-                        <mesh
-                            key={`floor-right-${tileZ.toFixed(1)}`}
-                            position={[(CENTER_WIDTH / 2 + SIDE_WIDTH / 2), floorY, tileZ]}
-                            rotation={[-Math.PI / 2, 0, Math.PI / 2 + (isMirrored ? Math.PI : 0)]}
-                            scale={[isMirrored ? -1 : 1, 1, 1]}
-                        >
-                            <planeGeometry args={[TILE_LENGTH, SIDE_WIDTH]} />
-                            <meshBasicMaterial color="#ffffff"
-                                map={rightSideTexture}
-                                side={THREE.DoubleSide}
-                                roughness={1}
-                                metalness={0}
-                            />
-                        </mesh>
-                    );
-
-                    tileZ -= TILE_LENGTH;
-                }
-                return tiles;
-            })()}
-
+            <SunlitFloor zStart={effectiveStart} zEnd={effectiveStart - effectiveLength} spans={balconySpans} />
 
             {/* Ceiling with texture - alternating tiles for seamless pattern */}
             {(() => {
@@ -394,15 +300,9 @@ const CorridorWalls = ({ zStart = 10, length = 80, doorPositions = [], zClip = 1
                             position={[0, ceilingY, tileZ]}
                             rotation={[Math.PI / 2, 0, isMirrored ? Math.PI : 0]}
                             scale={[isMirrored ? -1 : 1, 1, 1]}
+                            material={ceilingMaterial}
                         >
                             <planeGeometry args={[tileWidth, tileLength]} />
-                            <meshBasicMaterial color="#ffffff"
-                                map={ceilingTexture}
-                                map-repeat={[tileWidth / 2, tileLength / 2]}
-                                side={THREE.DoubleSide}
-                                roughness={1}
-                                metalness={0}
-                            />
                         </mesh>
                     );
                     tileZ -= tileLength;
@@ -410,26 +310,16 @@ const CorridorWalls = ({ zStart = 10, length = 80, doorPositions = [], zClip = 1
                 return tiles;
             })()}
 
+            <CeilingBeams zStart={effectiveStart} zEnd={effectiveStart - effectiveLength} ceilingY={corridorHeight / 2} />
+
             {/* Render Wall Segments with texture */}
             {/* Skip 'connector' and 'door' segments - door segments are now handled by DoorSection */}
             {[...leftSegments, ...rightSegments]
                 .filter(seg => seg.type === 'filler')
                 .map((seg, i) => {
-                    // Wall texture clone (same pattern for wall + baseboard)
-                    const segTexture = wallTexture.clone();
-                    segTexture.needsUpdate = true;
-                    segTexture.repeat.set(seg.width / 3.5, 1);
-
-                    // Baseboard texture clone
-                    // Texture: 1582x94 px. Natural tile = (1582/94)*0.15 = 2.524 units wide
-                    const bbTexture = baseboardTexture.clone();
-                    bbTexture.needsUpdate = true;
-                    bbTexture.wrapS = bbTexture.wrapT = THREE.RepeatWrapping;
-                    bbTexture.rotation = 0; // CRITICAL: reset rotation (shared texture may have PI/2 from threshold)
-                    bbTexture.offset.set(0, 0);
-                    const NATURAL_TILE_W = (1582 / 94) * 0.15;
-                    bbTexture.repeat.set(seg.width / NATURAL_TILE_W, 1);
-
+                    if (seg.isLeft) {
+                        return <BalconyWall key={i} width={seg.width} position={seg.position} rotation={seg.rotation} />;
+                    }
                     // =============================================
                     // PRZYCINANIE LISTWY PRZY DRZWIACH
                     // =============================================
@@ -440,43 +330,10 @@ const CorridorWalls = ({ zStart = 10, length = 80, doorPositions = [], zClip = 1
                     // trimLowZ  = przytnij od strony niższego Z  (gdzie kończy się wnęka drzwi)
                     const bbMarginHighZ = seg.trimHighZ ? BASEBOARD_DOOR_MARGIN : 0;
                     const bbMarginLowZ = seg.trimLowZ ? BASEBOARD_DOOR_MARGIN : 0;
-                    const bbWidth = seg.width - bbMarginHighZ - bbMarginLowZ;
-
-                    // Przesunięcie środka listwy wzdłuż osi lokalnej (X w przestrzeni grupy)
-                    // Segment jest obrócony, więc lokalna oś X = wzdłuż ściany.
-                    // Po rotacji +PI/2 (lewa ściana): lokalna oś +X → świat -Z (niższy Z)
-                    // Po rotacji -PI/2 (prawa ściana): lokalna oś +X → świat +Z (wyższy Z)
-                    // Dlatego offset jest odwrócony między lewą a prawą ścianą.
-                    let bbOffsetX;
-                    if (seg.isLeft) {
-                        // +X lokalny = -Z świat = strona lowZ
-                        bbOffsetX = (bbMarginLowZ - bbMarginHighZ) / 2;
-                    } else {
-                        // +X lokalny = +Z świat = strona highZ
-                        bbOffsetX = (bbMarginHighZ - bbMarginLowZ) / 2;
-                    }
-
                     return (
                         <group key={i} position={seg.position} rotation={seg.rotation || [0, seg.rotationY, 0]}>
-                            {/* Main Wall Segment */}
-                            <mesh>
-                                <planeGeometry args={[seg.width, corridorHeight]} />
-                                <meshBasicMaterial color="#ffffff"
-                                    map={segTexture}
-                                    roughness={1}
-                                    metalness={0}
-                                />
-                            </mesh>
-
-                            {/* Baseboard (Listwa przypodłogowa) - przycięta przy drzwiach */}
-                            <mesh position={[bbOffsetX, -corridorHeight / 2 + 0.075, 0.01]}>
-                                <planeGeometry args={[bbWidth, 0.15]} />
-                                <meshBasicMaterial color="#fcf3c6"
-                                    map={bbTexture}
-                                    roughness={0.8}
-                                    side={THREE.DoubleSide}
-                                />
-                            </mesh>
+                            {/* +X local is towards the entrance (higher Z) */}
+                            <ScreenWall width={seg.width} start={zStart - seg.position[2]} trimLeft={bbMarginLowZ} trimRight={bbMarginHighZ} />
                         </group>
                     );
                 })}

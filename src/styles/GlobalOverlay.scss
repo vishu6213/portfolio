@@ -47,6 +47,10 @@
         pointer-events: none;
     }
 
+    &.is-wide::before {
+        transform: none;
+    }
+
     // Torn paper edges using clip-path
     clip-path: polygon( // Top edge - torn
         0% 0%, 4% 1%, 8% 0%, 12% 1%, 16% 0%, 20% 1%, 24% 0%, 28% 1%, 32% 0%, 36% 1%,
@@ -182,6 +186,119 @@
 
     &::-webkit-scrollbar {
         display: none; // Chrome/Safari
+    }
+}
+
+// Certificates: three beside each other, two rows in view at once
+.certificate-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-content: start;
+    gap: 1.1rem 1.5rem;
+    height: 100%;
+    padding: 0.5rem 2.2rem 1.4rem 0.4rem;
+    overflow: hidden auto;
+
+    @media (max-width: 767px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.9rem 0.7rem;
+        padding: 0.4rem 1.7rem 1.4rem 0.1rem;
+    }
+}
+
+.certificate-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    color: #1f1b2e;
+    font-family: 'Cabin Sketch', cursive;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.25s ease;
+
+    &:hover,
+    &:focus-visible {
+        transform: translateY(-4px);
+    }
+}
+
+.certificate-picture {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 1.41;
+    // two whole rows fit between the heading and the lower edge
+    max-height: max(110px, 50vh - 158px);
+    margin-bottom: 0.45rem;
+
+    img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        background: #fff;
+        border: 1px solid rgba(26, 26, 26, 0.55);
+        border-radius: 3px;
+        box-shadow: 0 6px 16px rgba(31, 27, 46, 0.22);
+        transition: box-shadow 0.25s ease;
+    }
+}
+
+.certificate-card:hover img {
+    box-shadow: 0 12px 26px rgba(31, 27, 46, 0.32);
+}
+
+.certificate-label {
+    font-size: 1.02rem;
+    line-height: 1.2;
+}
+
+.certificate-date {
+    margin-top: 0.1rem;
+    color: #5a5a5a;
+    font-size: 0.92rem;
+}
+
+@media (max-width: 767px) {
+    .certificate-label {
+        font-size: 0.8rem;
+    }
+
+    .certificate-date {
+        font-size: 0.75rem;
+    }
+}
+
+// Low windows: smaller words, so that two rows still fit
+@media (min-width: 768px) and (max-height: 620px) {
+    .studio-paper-card.is-wide h2 {
+        font-size: 1.25rem !important;
+    }
+
+    .certificate-grid {
+        gap: 0.6rem 1rem;
+        padding-top: 0.2rem;
+        padding-bottom: 0.6rem;
+    }
+
+    .certificate-picture {
+        max-height: max(84px, 50vh - 133px);
+        margin-bottom: 0.25rem;
+    }
+
+    .certificate-label {
+        font-size: 0.8rem;
+    }
+
+    .certificate-date {
+        margin-top: 0;
+        font-size: 0.72rem;
+        line-height: 1.2;
     }
 }
 

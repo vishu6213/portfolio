@@ -3321,7 +3321,7 @@ void main() {
   // if yes, blend to red
   vec3 baseColor = vec3(0.0);
   // vec3 outColor = mix(vec3(0.784,0.161,0.141), vec3(0.071,0.071,0.071), isDark);
-  vec3 outColor = mix(vec3(1.0), vec3(0.071,0.071,0.071), isDark);
+  vec3 outColor = mix(vec3(1.0, 0.84, 0.56), vec3(0.08, 0.07, 0.22), isDark);
 
   float steppedTime = floor(time * 8.0) / 8.0;
   float noiseTiling = 0.6;
@@ -3810,7 +3810,11 @@ void main() {
   float border = mix(0.44, 0.42, uHover);
   float outline = 1.0 - (aastep(border, disc - noise * 0.01) + outer);
 
-  vec3 color = max(vec3(18.0 / 255.0), outline);
+  vec3 color = mix(vec3(0.06, 0.055, 0.17), vec3(0.98, 0.925, 0.84), outline);
+  float ring = 0.375 + 0.012 * sin(time * 2.2);
+  float gold = smoothstep(0.012, 0.004, abs(disc + noise * 0.008 - ring));
+  color = mix(color, vec3(0.90, 0.60, 0.24), gold * outline);
+  color = mix(color, vec3(1.0, 0.80, 0.46), uHover * 0.55 * outline);
 
   gl_FragColor = vec4(color, 1.0 - outer);
 }{@}HeaderBgShader.glsl{@}#!ATTRIBUTES
@@ -3998,7 +4002,7 @@ void main() {
     float isDark = step(0.3, sceneLuma);
 
     vec3 baseColor = vec3(0.0);
-    vec3 outColor = mix(vec3(0.784,0.161,0.141), vec3(0.071,0.071,0.071), isDark);
+    vec3 outColor = mix(vec3(0.95,0.68,0.30), vec3(0.17,0.10,0.33), isDark);
     float steppedTime = floor(time * 8.0) / 8.0;
     
     float noise = texture2D(tNoise, vPos.xy * 0.4 + vec2(0.0, steppedTime)).r;
@@ -4822,6 +4826,11 @@ uniform float uDPR;
 uniform float uLoaderFinished;
 uniform float uMenuHover;
 uniform float uScrollY;
+uniform float uPage;
+uniform float uSlip;
+uniform float uReveal;
+uniform float uWet;
+uniform sampler2D tShade;
 
 #!VARYINGS
 varying vec2 vUv;
@@ -4836,78 +4845,155 @@ void main() {
 #require(mousefluid.fs)
 #require(blendmodes.glsl)
 
-float rand(float co) { return fract(sin(co*(91.3458)) * 47453.5453); }
-float rand(vec2 co){ return fract(sin(dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453); }
-float rand(vec3 co){ return rand(co.xy+rand(co.z)); }
+// The whole film is printed again as a night woodblock print. The drawings arrive in black, white and red;
+// each of the three is an own printing plate here: night sky, washi paper and a sunset.
+
+float rand(vec2 co) { vec3 p = fract(vec3(co.xyx) * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+vec3 ink(float r, float g, float b) { return vec3(r, g, b) / 255.0; }
+
+// one drifting petal per cell; returns colour weight and shadow weight
+vec2 petals(vec2 p, float speed, float size, float seed, float px) {
+  p += vec2(time * 0.035 * speed + sin(time * 0.35 + seed) * 0.05, time * 0.075 * speed);
+  vec2 cell = floor(p);
+  vec2 f = fract(p) - 0.5;
+  float r = rand(cell + seed);
+  if (r < 0.52) return vec2(0.0);
+  vec2 at = (vec2(rand(cell + seed + 3.1), rand(cell + seed + 7.7)) - 0.5) * 0.55;
+  at.x += sin(time * (0.5 + r) + r * 40.0) * 0.09;
+  vec2 away = abs(f - at);
+  if (max(away.x, away.y) > size * 1.9) return vec2(0.0);
+  float a = time * (0.35 + r * 0.7) + r * 50.0;
+  mat2 turn = mat2(cos(a), -sin(a), sin(a), cos(a));
+  vec2 q = turn * (f - at) / size;
+  vec2 s = turn * (f - at - vec2(0.012, -0.022)) / size;
+  float flip = 0.30 + 0.70 * abs(sin(time * (0.7 + r) + r * 20.0));
+  q.x /= flip; s.x /= flip;
+  // a cherry petal: a drop with a small notch
+  float body = length(vec2(q.x * (1.35 - 0.55 * q.y), q.y)) + 0.16 * smoothstep(0.22, 0.0, abs(q.x)) * smoothstep(0.4, 1.0, q.y);
+  float shade = length(vec2(s.x * (1.35 - 0.55 * s.y), s.y));
+  float w = px / (size * flip);
+  return vec2(smoothstep(1.0, 1.0 - w * 1.5, body), smoothstep(1.35, 0.6, shade));
+}
 
 void main() {
   vec2 screenUv = gl_FragCoord.xy / resolution.xy;
-  vec3 color = texture2D(tDiffuse, vUv).rgb;
+  float aspect = resolution.x / resolution.y;
+  vec2 wide = vec2(screenUv.x * aspect, screenUv.y);
+  vec2 page = wide + vec2(0.0, uPage);                    // stays on the drawings while they scroll
 
-  if (uAgeGate > 0.01) {
-    vec2 blueUv = screenUv;
-    blueUv.x *= resolution.x / resolution.y;
-    blueUv *= 4.0;
-    blueUv.y -= time * 0.04;
-    vec3 bnoise = texture2D(tBlueNoise, blueUv).rgb;
+  // colour plates sit a hair beside the ink; a quick scroll makes them slip further
+  vec2 slip = vec2(0.0009, -0.0007 + uSlip * 0.011);
+  vec3 plate = texture2D(tDiffuse, vUv + slip).rgb;
+  vec3 raw = texture2D(tDiffuse, vUv).rgb;
+  float rawL = max(raw.r, max(raw.g, raw.b));
+  vec3 c = min(plate, mix(vec3(1.0), raw * 1.15, smoothstep(0.55, 0.25, rawL)));
 
-    float fluidMask = smoothstep(0.4, 0.7, texture2D(tFluidMask, screenUv).r);
-    vec3 fluid = vec3(texture2D(tFluid, screenUv).xy * fluidMask, fluidMask);
+  float hi = max(c.r, max(c.g, c.b));
+  float lo = min(c.r, min(c.g, c.b));
+  float sat = (hi - lo) / max(hi, 0.06);
+  float red = smoothstep(0.34, 0.66, (c.r - max(c.g, c.b)) / max(c.r, 0.06)) * smoothstep(0.14, 0.24, c.r);
+  float neutral = (1.0 - smoothstep(0.14, 0.38, sat)) * (1.0 - red);
+  float light = smoothstep(0.17, 0.93, hi);               // 0 ink .. 1 paper
 
-    fluid.z *= 1.0 - (bnoise.r) * 0.99;
-    float steppedTime = floor(time * 8.0) / 8.0;
-    float n1 = texture2D(tNoise, screenUv * 1.3 + vec2(-steppedTime * 0.05, steppedTime * 0.02)).r;
-    fluid.z *= 0.1 + sin(steppedTime + n1 * 4.0) * 0.5 + 0.5;
+  float n1 = texture2D(tNoise, page * 0.16 + vec2(-time * 0.0035, time * 0.0016)).r;
+  float n2 = texture2D(tNoise, page * 0.31 + vec2(time * 0.0045, -time * 0.0020) + 0.37).r;
+  float flow = n1 * 0.6 + n2 * 0.4;
+  float fibre = texture2D(tBlueNoise, page * vec2(1.6, 7.0)).r;
 
-    fluid.z *= uAgeGate;
-    color = mix(color, color + 0.02, step(0.9, sin(fluid.z * 4.0)));
+  // the cursor carries a lantern: soft warm light, and gold dust gathers in it
+  float glow = 0.0;
+  if (uWet > 0.0) glow = smoothstep(0.02, 1.0, texture2D(tFluidMask, screenUv).r) * uWet;
+
+  // plate 1: night, darker above and glowing where the page ends
+  float dusk = smoothstep(1.05, -0.10, screenUv.y + (flow - 0.5) * 0.55);
+  vec3 night = mix(ink(9.0, 12.0, 36.0), ink(38.0, 20.0, 66.0), dusk);
+  night += ink(92.0, 34.0, 74.0) * dusk * dusk * 0.42;
+  float brush = smoothstep(0.118, 0.165, hi) * (1.0 - light); // brush strokes in the dark
+  night = mix(night, mix(ink(28.0, 52.0, 118.0), ink(104.0, 52.0, 116.0), dusk), brush * 0.62);
+  // gold dust
+  vec2 g = page * 26.0;
+  vec2 cell = floor(g);
+  float r = rand(cell);
+  float speck = length(fract(g) - 0.5 - (vec2(rand(cell + 5.0), rand(cell + 9.0)) - 0.5) * 0.7);
+  float dust = r < 0.80 - glow * 0.55 ? 0.0 : smoothstep(0.075 * r, 0.02 * r, speck) * (0.30 + 0.70 * pow(0.5 + 0.5 * sin(time * (0.6 + r * 1.4) + r * 90.0), 2.0));
+  night += ink(255.0, 204.0, 122.0) * dust * (1.0 - light) * 0.85;
+
+  // plate 2: washi, tinted by hand; the wet colours keep wandering through the sheet
+  vec3 paper = mix(ink(250.0, 226.0, 205.0), ink(247.0, 239.0, 226.0), smoothstep(0.0, 0.42, screenUv.y));
+  if (light > 0.0) {
+    float haze = screenUv.y + (flow - 0.69) * 1.1;
+    paper = mix(paper, ink(212.0, 214.0, 236.0), smoothstep(0.60, 1.20, haze) * 0.70);
+    paper = mix(paper, ink(246.0, 201.0, 196.0), smoothstep(0.70, 0.92, n1) * 0.42);
+    paper = mix(paper, ink(253.0, 224.0, 172.0), smoothstep(0.70, 0.94, n2) * (1.0 - screenUv.y) * 0.50);
+    // sunlight through a window: two sakura branches sway in front of it
+    float wind = sin(time * 0.55) * 0.6 + sin(time * 0.93 + 1.7) * 0.4;
+    vec2 s = vec2(1.0 - (1.0 - screenUv.x) * min(1.0, aspect * 0.62), screenUv.y);
+    vec2 reach = vec2(1.0 - s.x, 1.0 - s.y);
+    vec2 bend = vec2(0.010, 0.020) * (wind + 0.5 * sin(time * 1.6 + s.x * 9.0)) * reach.x + vec2(uSlip * 0.004, uSlip * 0.02);
+    float near = texture2D(tShade, clamp(s + bend, 0.002, 0.998)).r;
+    vec2 drift = vec2(0.012, 0.014) * sin(time * 0.38 + 2.0 + s.x * 3.0) * s.x + vec2(0.0, uSlip * 0.035);
+    float far = texture2D(tShade, clamp(s - drift, 0.002, 0.998)).g;
+    float sunny = 0.72 + 0.28 * sin(time * 0.21);           // a cloud passes now and then
+    float shade = (1.0 - (1.0 - near * 0.50) * (1.0 - far * 0.24)) * sunny;
+    paper *= mix(vec3(1.0), ink(150.0, 132.0, 186.0), shade);
+    paper += ink(20.0, 13.0, 2.0) * (1.0 - shade) * sunny * smoothstep(0.1, 1.0, screenUv.y);
+  }
+  paper *= 0.965 + 0.05 * fibre;
+
+  // plate 3: sunset with drifting ink and flakes of gold leaf
+  float set = clamp(screenUv.y * 0.95 + (flow - 0.5) * 1.05, 0.0, 1.0);
+  vec3 sun = mix(ink(247.0, 158.0, 72.0), ink(226.0, 66.0, 48.0), smoothstep(0.02, 0.46, set));
+  sun = mix(sun, ink(142.0, 28.0, 82.0), smoothstep(0.50, 1.0, set));
+  sun *= 0.94 + 0.08 * fibre;
+  vec2 lg = page * 19.0;
+  vec2 lc = floor(lg);
+  float lr = rand(lc + 31.0);
+  vec2 lq = abs(fract(lg) - 0.5 - (vec2(rand(lc + 2.0), rand(lc + 4.0)) - 0.5) * 0.6);
+  float leaf = lr < 0.90 || red < 0.01 ? 0.0 : smoothstep(0.075, 0.055, lq.x + lq.y * (0.6 + lr)) * (0.25 + 0.75 * pow(0.5 + 0.5 * sin(time * 0.9 + lr * 200.0 + page.x * 3.0), 3.0));
+  sun = mix(sun, ink(255.0, 222.0, 146.0), leaf * 0.85);
+
+  night += ink(120.0, 62.0, 30.0) * glow * (0.45 + 0.4 * flow);
+  paper = mix(paper, paper * ink(255.0, 238.0, 206.0) + ink(10.0, 5.0, 0.0), glow * 0.8);
+  paper = mix(paper, ink(214.0, 150.0, 56.0), dust * glow * 0.9);
+  sun += ink(70.0, 46.0, 14.0) * glow;
+
+  // print
+  vec3 grey = mix(night, paper, light);
+  vec3 other = mix(night, c * ink(255.0, 246.0, 232.0) * 1.04, smoothstep(0.10, 0.45, hi));
+  vec3 printed = mix(other, grey, neutral);
+  float depth = clamp(c.r / 0.77, 0.0, 1.0);
+  float white = smoothstep(0.24, 0.62, lo);
+  printed = mix(printed, mix(mix(night, sun, smoothstep(0.12, 0.95, depth)), paper, white), red);
+
+  // every few seconds light runs over the page and the cut edges shine like gold leaf
+  float sweep = wide.x * 0.75 + screenUv.y * 0.45 - (mod(time, 9.0) - 1.0) * 0.62;
+  float glint = exp(-sweep * sweep * 26.0);
+  if (glint > 0.02) {
+    vec3 e1 = texture2D(tDiffuse, vUv + 1.6 / resolution.xy).rgb;
+    float edge = smoothstep(0.18, 0.6, abs(max(e1.r, max(e1.g, e1.b)) - rawL) + abs(e1.g - raw.g) * 0.5);
+    printed = mix(printed, ink(255.0, 208.0, 122.0), edge * glint * 0.80);
   }
 
-    vec2 buv = screenUv;
-    buv.x *= resolution.x / resolution.y;
-    buv *= 10.0;
-    vec3 bnoise = texture2D(tBlueNoise, buv).rgb;
+  // petals in front of the print
+  float fit = aspect < 1.0 ? 1.45 : 1.0;                  // smaller ones on a phone
+  vec2 p1 = petals(wide * 2.3 * fit + vec2(0.0, uPage * 2.9), 1.0, 0.052, 3.0, 2.3 * fit / resolution.y);
+  vec2 p2 = petals(wide * 1.25 * fit + vec2(0.4, uPage * 1.9), 1.5, 0.050, 11.0, 1.25 * fit / resolution.y);
+  float shadow = max(p1.y, p2.y) * 0.16;
+  printed *= 1.0 - shadow;
+  vec3 pink = mix(ink(244.0, 164.0, 180.0), ink(255.0, 222.0, 220.0), flow);
+  printed = mix(printed, pink, max(p1.x, p2.x) * 0.95);
 
-    vec2 noiseUv = screenUv;
-    noiseUv.x *= resolution.x / resolution.y;
+  printed = blendMultiply(printed, vec3(fibre * 2.0 + 0.1), 0.07);
 
-    float st = floor(time * 8.0) / 8.0;
-    float n1 = texture2D(tNoise, noiseUv * 0.2 + vec2(-st * 0.05, st * 0.02)).r;
-    float n2 = texture2D(tNoise, noiseUv * 0.3 + vec2(-st * 0.03, st * 0.01)).r;
-    
-    // CLOUD NOISE
-    // float clouds = 0.0;
-    // clouds += (n1 * 0.7);
-    // clouds -= (bnoise.r * 0.5);
-    // clouds += smoothstep(1.0, 0.65, vUv.y);
-    // clouds += smoothstep(0.8, 0.0, vUv.x);
-    // clouds = step(0.31, clouds);
-    // float blnd = ((1.0 - clouds) * uLoaderFinished) * 0.25;
-    // color = blendMultiply(color, vec3(0.1), blnd);
-
-
-
-    // RANDOM NOISE
-    // vec3 randomNoise = vec3(rand(vUv));
-    // color = randomNoise;
-    // color = blendOverlay(color, randomNoise, .15);
-
-    // SCROLLED BLUE NOISE
-    vec2 scrolledUvs = screenUv;
-    scrolledUvs.x *= resolution.x / resolution.y;
-    scrolledUvs *= 5.;
-    scrolledUvs.y += uScrollY * 1.5;
-    vec3 globalNoise = vec3(texture(tBlueNoise, scrolledUvs).r * 2. + 0.1);
-
-    color = blendMultiply(color, globalNoise, .1);
-
-
-    // float layer2 = 0.0;
-    // layer2 += (n1 + n2) * 0.45;
-    // layer2 -= (bnoise.r * 0.3);
-    // layer2 = step(0.31, layer2);
-    // color = blendMultiply(color, vec3(0.0), (1.0 - layer2) * 0.05);
-    
+  // on arrival the colours run out over the black and white drawing like ink on wet paper
+  vec3 color = printed;
+  if (uReveal < 0.999) {
+    vec2 from = (screenUv - vec2(0.5, 0.46)) * vec2(aspect, 1.0);
+    float front = uReveal * (0.62 + 0.62 * aspect) - 0.35 - length(from) + (n1 - 0.5) * 0.62 + (n2 - 0.5) * 0.34 + (fibre - 0.5) * 0.03;
+    float coloured = smoothstep(0.0, 0.012, front);
+    color = mix(raw, printed, coloured);
+    color = mix(color, ink(255.0, 206.0, 124.0), smoothstep(0.075, 0.0, abs(front - 0.02)) * 0.55 * coloured);
+  }
 
   gl_FragColor = vec4(color, 1.0);
 }

@@ -129,7 +129,7 @@ const StaticCloud = ({ position, scale, opacity, textureIndex, driftSpeed, initi
                 transparent
                 opacity={opacity}
                 depthWrite={false}
-                side={THREE.DoubleSide}
+                side={THREE.DoubleSide} forceSinglePass
             />
         </mesh>
     );

@@ -5,12 +5,21 @@
 
 // Entrance scene textures
 export const ENTRANCE_TEXTURES = [
+    // Sakura garden entrance
+    '/models/sakura-gate/paint.webp',
+    '/models/sakura-gate/paint-normal.webp',
+    '/models/sakura-gate/stone.webp',
+    '/models/sakura-gate/stone-normal.webp',
+    '/models/sakura-gate/blossom.webp',
+    '/models/sakura-gate/wood.webp',
+    '/models/sakura-gate/door_left.webp',
+    '/models/sakura-gate/door_right.webp',
     // Core
     '/textures/paper-texture.webp',
     // Doors
     '/textures/doors/frame_sketch.webp',
-    '/textures/doors/door_left_sketch.webp',
-    '/textures/doors/door_right_sketch.webp',
+    '/textures/doors/door_left_v2_sketch.webp',
+    '/textures/doors/door_right_v2_sketch.webp',
     '/textures/doors/handle_left_sketch.webp',
     '/textures/doors/handle_right_sketch.webp',
     '/textures/doors/door_back_left_sketch.webp',
@@ -22,7 +31,6 @@ export const ENTRANCE_TEXTURES = [
     '/textures/entrance/belka.webp',
     '/textures/entrance/sign.webp',
     // Characters/Objects
-    '/textures/entrance/cat_front_body.webp',
     '/textures/entrance/window_sketch.webp',
     '/textures/entrance/avatar_window.webp',
     '/textures/entrance/tree_sketch.webp',
@@ -38,67 +46,79 @@ export const ENTRANCE_TEXTURES = [
 export const CORRIDOR_TEXTURES = [
     // Walls/Floor/Ceiling
     '/textures/corridor/wall_texture.webp',
-    '/textures/corridor/wall_wood_panels.webp',
+    // Corridor materials made from photographs
+    '/textures/corridor/real/floor.webp',
+    '/textures/corridor/real/ceiling.webp',
+    '/textures/corridor/real/beam.webp',
+    '/textures/corridor/real/plaster.webp',
+    '/textures/corridor/real/bay.webp',
+    '/textures/corridor/real/rail.webp',
+    '/textures/corridor/real/art_phoenix.webp',
+    '/textures/corridor/real/art_pine.webp',
+    '/textures/corridor/real/art_dragon.webp',
+    '/textures/corridor/real/sky.webp',
+    '/textures/corridor/real/trees.webp',
+    '/textures/corridor/real/branch.webp',
+    '/textures/corridor/real/petal.webp',
+    '/textures/corridor/real/hero_body_n.webp',
+    '/textures/corridor/real/hero_jeans_n.webp',
+    '/textures/corridor/real/hero_shadow.webp',
+    // Japanese anime corridor
+    '/textures/corridor/sakura/mural.webp',
+    '/textures/corridor/sakura/mural_whale.webp',
+    '/textures/corridor/sakura/mural_dragon.webp',
+    '/textures/corridor/sakura/sky_clouds.webp',
+    '/textures/corridor/sakura/sky_hills.webp',
+    '/textures/corridor/sakura/hero_blink.webp',
+    '/textures/corridor/sakura/hero_jeans.webp',
+    '/textures/corridor/sakura/hero_tassel.webp',
+    '/textures/corridor/sakura/crane.webp',
+    '/textures/corridor/sakura/shaft.webp',
+    '/textures/corridor/sakura/hero_body.webp',
+    '/textures/corridor/sakura/floor.webp',
+    '/textures/corridor/sakura/ceiling.webp',
+    '/textures/corridor/sakura/gold.webp',
+    '/textures/corridor/sakura/baseboard.webp',
+    '/textures/corridor/sakura/doorwall.webp',
+    '/textures/corridor/sakura/doorwall_left.webp',
+    '/textures/corridor/sakura/lantern.webp',
+    '/textures/corridor/sakura/glow.webp',
+    '/textures/corridor/sakura/petal.webp',
+    '/textures/corridor/sakura/door_frame.webp',
+    '/textures/corridor/sakura/door_back.webp',
+    '/textures/corridor/sakura/door_edge.webp',
+    '/textures/corridor/sakura/handle.webp',
+    '/textures/corridor/sakura/handle_glow.webp',
+    '/textures/corridor/sakura/gate_left.webp',
+    '/textures/corridor/sakura/gate_right.webp',
+    '/textures/corridor/sakura/gate_frame.webp',
+    '/textures/corridor/sakura/gate_top.webp',
+    '/textures/corridor/sakura/gate_handle_left.webp',
+    '/textures/corridor/sakura/gate_handle_right.webp',
+    '/textures/corridor/sakura/door_gallery.webp',
+    '/textures/corridor/sakura/door_gallery_glow.webp',
+    '/textures/corridor/sakura/door_studio.webp',
+    '/textures/corridor/sakura/door_studio_glow.webp',
+    '/textures/corridor/sakura/door_about.webp',
+    '/textures/corridor/sakura/door_about_glow.webp',
+    '/textures/corridor/sakura/door_contact.webp',
+    '/textures/corridor/sakura/door_contact_glow.webp',
     '/textures/corridor/kawalekpodlogi.webp',
     '/textures/corridor/floor_wood_tinted.webp',
     '/textures/corridor/texturadoprogow.webp',
-    '/textures/corridor/texturadrewnadonozekbiurka.webp',
     '/textures/corridor/ceiling_texture.webp',
     '/textures/corridor/ceiling_wood_panels.webp',
     '/textures/corridor/avatar_sketch.webp',
-    '/textures/corridor/sakura/hero_body.webp',
-    '/textures/corridor/sakura/hero_jeans.webp',
-    '/textures/corridor/sakura/hero_tassel.webp',
-    '/textures/corridor/sakura/hero_blink.webp',
-    '/textures/corridor/sakura/glow.webp',
-    '/textures/corridor/yuta_avatar.png',
     // Double doors (end of corridor)
-    '/textures/corridor/doors/frame_sketch.webp',
-    '/textures/corridor/doors/doorrleft.webp',
-    '/textures/corridor/doors/dorright.webp',
-    '/textures/corridor/doors/handle_left_sketch.webp',
-    '/textures/corridor/doors/handle_right_sketch.webp',
-    '/textures/corridor/doors/pien.webp',
     // Single side doors
     '/textures/corridor/doors/ramkasingledoors.webp',
-    '/textures/corridor/doors/klamkadodrzwi.webp',
-    '/textures/corridor/doors/backsingledoors.webp',
-    '/textures/corridor/doors/drzwiprojekty.webp',
-    '/textures/corridor/doors/drzwisocial.webp',
-    '/textures/corridor/doors/drzwiabout.webp',
-    '/textures/corridor/doors/drzwikontakt.webp',
-    '/textures/corridor/doors/drzwiprojekty_painted.webp',
-    '/textures/corridor/doors/drzwisocial_painted.webp',
-    '/textures/corridor/doors/drzwiabout_painted.webp',
-    '/textures/corridor/doors/drzwikontakt_painted.webp',
     // Signs
-    '/textures/corridor/pustatabliczka.webp',
     // Decorations
-    '/textures/corridor/decorations/while_true_loop.webp',
-    '/textures/corridor/decorations/coffee_debug.webp',
-    '/textures/corridor/decorations/idea_process.webp',
-    '/textures/corridor/decorations/paper_ball.webp',
     '/textures/corridor/decorations/paper_airplane.webp',
-    '/textures/corridor/decorations/pencil.webp',
-    '/textures/corridor/decorations/coffee_cup.webp',
     // CorridorDecorations - frames, furniture, lamps
-    '/textures/corridor/ramkanazdjecieduza.webp',
-    '/textures/corridor/ramkanazdjecieduza_painted.webp',
-    '/textures/corridor/ramkanazdjeciemala.webp',
-    '/textures/corridor/drzewkowdoniczce.webp',
-    '/textures/corridor/kratkawentylacyjna.webp',
-    '/textures/corridor/kwiatekwdoniczce.webp',
-    '/textures/corridor/kratanalampy.webp',
-    '/textures/corridor/bokilampy.webp',
-    '/textures/corridor/gorastolika.webp',
-    '/textures/corridor/szafkaprzod.webp',
-    '/textures/corridor/szafkaprzodgora.webp',
     '/textures/corridor/rysuneknaobraz1.webp',
     '/textures/corridor/rysuneknaobrazek3.webp',
     // DoorSection extras
-    '/textures/corridor/strzalka.webp',
-    '/textures/corridor/doors/door_back.webp',
-    '/textures/corridor/doors/klamkadodrzwi_painted.webp',
 ];
 
 // Standard HTML Image assets (preloaded via new Image() in App.jsx)
@@ -174,76 +194,28 @@ export const GALLERY_TEXTURES = [
     ])
 ];
 
-// Contact Room textures (loaded via useTexture / drei)
-export const CONTACT_TEXTURES = [
-    '/textures/contact/faletopdown.webp',
-    '/textures/contact/molo.webp',
-    '/textures/contact/latarnia.webp',
-    '/textures/contact/statek.webp',
-    '/textures/contact/paper_form.webp',
-    '/textures/contact/send_button.webp',
-    '/textures/contact/beczka.webp',
-    '/textures/contact/beczka_painted.webp',
-];
+// Contact Room textures (loaded via useTexture / drei); it shares its art with the garden and the corridor
+export const CONTACT_TEXTURES = {
+    paint: '/models/sakura-gate/paint.webp',
+    stone: '/models/sakura-gate/stone.webp',
+    wood: '/models/sakura-gate/wood.webp',
+    blossom: '/models/sakura-gate/blossom.webp',
+    floor: '/textures/corridor/sakura/floor.webp',
+    lantern: '/textures/corridor/sakura/lantern.webp',
+    crane: '/textures/corridor/sakura/crane.webp',
+    clouds: '/textures/corridor/sakura/sky_clouds.webp',
+    noise: '/textures/about/sky/noise.webp',
+    waves: '/textures/about/sky/waves.webp',
+};
 
-// About Room textures (loaded via useLoader(TextureLoader))
-export const ABOUT_TEXTURES = [
-    // Avatar
-    '/textures/about/awatarnachmurce.webp',
-    // Awards
-    '/textures/about/SOTY.webp',
-    '/textures/about/SOTY_painted.webp',
-    '/textures/about/SOTD.webp',
-    '/textures/about/SOTD_painted.webp',
-    '/textures/about/SOTM.webp',
-    '/textures/about/SOTM_painted.webp',
-    '/textures/about/button.webp',
-    '/textures/about/button_painted.webp',
-    // Award images (for overlay)
-    '/textures/about/SOTDAYYOUNGMULTICSSWINNER.webp',
-    '/textures/about/SOTDAYYOUNGMULTIGSAP.webp',
-    '/textures/about/SOTDAYYOUNGMULTIORPETRON.webp',
-    '/textures/about/SOTDAYYOUNGMULTIDESIGNNOMINESS.webp',
-    // Journey islands
-    '/textures/about/uowyspa.webp',
-    '/textures/about/engineerwyspa.webp',
-    // Skill balloons - large
-    '/textures/about/reactduzybalon.webp',
-    '/textures/about/reactduzybalon_painted.webp',
-    '/textures/about/threejsduzybalon.webp',
-    '/textures/about/threejsduzybalon_painted.webp',
-    '/textures/about/GSAPduzybalon.webp',
-    '/textures/about/GSAPduzybalon_painted.webp',
-    '/textures/about/clean_duzybalon.webp',
-    '/textures/about/clean_duzybalon_painted.webp',
-    // Skill balloons - medium
-    '/textures/about/JSSREDNIBALON.webp',
-    '/textures/about/JSSREDNIBALON_painted.webp',
-    '/textures/about/csssrednibalon.webp',
-    '/textures/about/csssrednibalon_painted.webp',
-    '/textures/about/nextjssrednibalon.webp',
-    '/textures/about/nextjssrednibalon_painted.webp',
-    '/textures/about/clean_srednibalon.webp',
-    '/textures/about/clean_srednibalon_painted.webp',
-    // Skill balloons - small
-    '/textures/about/htmlmalybalon.webp',
-    '/textures/about/htmlmalybalon_painted.webp',
-    '/textures/about/gitmalybalon.webp',
-    '/textures/about/gitmalybalon_painted.webp',
-    '/textures/about/figmamalybalon.webp',
-    '/textures/about/figmamalybalon_painted.webp',
-    '/textures/about/firebasemalybalon.webp',
-    '/textures/about/firebasemalybalon_painted.webp',
-    // Clouds
-    '/textures/clouds/1131c3eb-dfae-423f-924b-ff39d8ccd6dc.webp',
-    '/textures/clouds/254b8ec8-d6f7-4275-956f-7bab65b2ce2d.webp',
-    '/textures/clouds/2cc88dd1-483c-466d-b07e-f8308c61ccbe.webp',
-    '/textures/clouds/5606fcc0-3252-447d-a58a-7bcbac73229a.webp',
-    '/textures/clouds/7882dc72-3d01-41fb-ac0e-d07b0184ebc1.webp',
-    '/textures/clouds/9b2ca72f-7bd0-473b-ba6e-dd9e0eb79d35.webp',
-    '/textures/clouds/c83293c6-d90c-4a32-8d9d-5ac9af7e2296.webp',
-    '/textures/clouds/f6e358bc-d27c-41dd-95f4-6787a835c41e.webp',
-];
+// About Room: the noise that moves wind, water and high clouds (the clouds themselves are computed)
+export const ABOUT_TEXTURES = ['/textures/about/sky/noise.webp'];
+// ... and its mountains, made by scripts/bake-sky-mountains.py
+export const ABOUT_MOUNTAINS = {
+    pictures: ['/textures/about/sky/mountains.webp', '/textures/about/sky/mountains_relief.webp', '/textures/about/sky/waves.webp', '/textures/about/sky/rock.webp'],
+    shapes: ['/textures/about/sky/mountains.bin', '/textures/about/sky/mountain_trees.bin'],
+    streams: '/textures/about/sky/mountain_streams.json',
+};
 
 // Studio Room textures (loaded via useLoader(TextureLoader))
 export const STUDIO_TEXTURES = [
@@ -299,7 +271,7 @@ export const PRELOAD_ALL = [
     ...CORRIDOR_TEXTURES,
     ...UI_TEXTURES,
     ...GALLERY_TEXTURES,
-    ...CONTACT_TEXTURES,
+    ...Object.values(CONTACT_TEXTURES),
     ...IMAGE_ASSETS,
 ];
 
@@ -307,6 +279,7 @@ export const PRELOAD_ALL = [
 // Textures loaded via useLoader(TextureLoader) - about, studio
 export const PRELOAD_LOADER = [
     ...ABOUT_TEXTURES,
+    ...ABOUT_MOUNTAINS.pictures,
     ...STUDIO_TEXTURES,
 ];
 

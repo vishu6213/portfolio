@@ -1,14 +1,28 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 
-import InfiniteCorridorManager from './corridor/InfiniteCorridorManager';
-import EntranceDoors from './entrance/EntranceDoors';
+import SakuraJourney from './entrance/sakura/SakuraJourney';
 import EmptyCorridor from './entrance/EmptyCorridor';
 import TeleportRoom from './corridor/TeleportRoom';
-import RoomWarmup from './corridor/RoomWarmup';
+
 import useInfiniteCamera from '../../hooks/useInfiniteCamera';
-import SignSystem from './entrance/SignSystem';
 import { useScene } from '../../context/SceneContext';
+import { rush } from '../../utils/gpu/prepare';
+import { sleepUnseen } from '../../utils/gpu/economy';
+import { corridorState } from './corridor/sakuraTheme';
+
+// Fetched right away: the corridor and the rooms are prepared while the visitor walks through the garden
+const corridorCode = import('./corridor/InfiniteCorridorManager');
+const roomsCode = import('./corridor/RoomWarmup');
+const InfiniteCorridorManager = lazy(() => corridorCode);
+const RoomWarmup = lazy(() => roomsCode);
+const Prepared = lazy(() => roomsCode.then(({ Prepared: component }) => ({ default: component })));
+
+/** While mounted, nothing is drawn: a frame loop callback with a priority takes rendering over from R3F. */
+const HoldRendering = () => {
+    useFrame(() => {}, 1);
+    return null;
+};
 
 // Positioning:
 // - Segment -1's SegmentDoors are at Z=15
@@ -16,16 +30,20 @@ import { useScene } from '../../context/SceneContext';
 // - VISHU/Avatar at Z≈5.5
 // - Camera starts at Z=28, ends at Z=8 (in front of avatar)
 const ENTRANCE_DOORS_Z = 22;
+const LONGEST_WAIT = 10000;            // ms; what is not ready by then is prepared little by little while the visitor walks
+const EVEN = 0.028;                    // s between two frames
+const CORRIDOR_VISIBLE_Z = 42;         // further out the garden's doors are shut and hide it
 
 /**
  * Experience Component
  * 
  * Flow:
- * 1. Preloader fades out -> user sees 3D entrance doors
+ * 1. A still of the garden (index.html) covers the page while the garden, the corridor and the rooms are prepared
+ *    at full speed; then it fades into the living one
  * 2. Click doors -> they open + camera flies through
  * 3. Behind doors: infinite corridor with VISHU
  */
-const Experience = ({ isLoaded, onSceneReady, performanceTier }) => {
+const Experience = ({ isLoaded, onSceneReady, onProgress, studioReady, performanceTier }) => {
     // Use SceneContext for room state
     const { hasEntered, markEntered, enterRoom, isTeleporting, isInRoom, pendingDoorClick } = useScene();
 
@@ -59,56 +77,90 @@ const Experience = ({ isLoaded, onSceneReady, performanceTier }) => {
         // console.log('Entering:', doorId);
     }, [enterRoom]);
 
-    // Optimization: Low tier has simpler lighting
-    const isLowTier = performanceTier === 'LOW';
+    // Phones and weak computers get a garden with fewer, larger blossoms and less grass
+    const isLowTier = performanceTier !== 'HIGH';
+
+    // The corridor floor would cover the painted entrance, so show it only once the camera is through
+    const emptyCorridorRef = useRef();
+    const corridorRef = useRef();
+    const [gardenReady, setGardenReady] = useState(false);
+    const [corridorReady, setCorridorReady] = useState(false);
+    const [roomsReady, setRoomsReady] = useState(false);
+    const handleGardenReady = useCallback(async () => {
+        await corridorCode;              // evaluating it takes a moment too, better behind the loading screen
+        rush.on = corridorState.warming = true;
+        setGardenReady(true);
+    }, []);
+    const [open, setOpen] = useState(false);
+    useEffect(() => {
+        if (!gardenReady || open) return undefined;
+        rush.on = corridorState.warming = true;
+        const timer = setTimeout(() => setOpen(true), LONGEST_WAIT);
+        return () => {
+            clearTimeout(timer);
+            rush.on = corridorState.warming = false;
+        };
+    }, [gardenReady, open]);
+    const handleCorridorReady = useCallback(() => { setCorridorReady(true); }, []);
+    const [rooms, setRooms] = useState(0);
+    const handleRoomsReady = useCallback(() => setRoomsReady(true), []);
+    const allReady = corridorReady && roomsReady && studioReady;
+    useEffect(() => {
+        if (gardenReady) onProgress(0.3 + (corridorReady ? 0.2 : 0) + (studioReady ? 0.2 : 0) + 0.3 * rooms);
+        if (allReady) setOpen(true);
+    }, [gardenReady, corridorReady, studioReady, rooms, allReady, onProgress]);
+    // The still leaves once the living garden runs evenly behind it
+    const start = useRef({ frames: 0, even: 0 }).current;
+    useFrame((_, delta) => {
+        if (open && start.frames >= 0) {
+            start.frames++;
+            start.even = delta < EVEN ? start.even + 1 : 0;
+            if (start.even >= 6 || start.frames > 60) {
+                start.frames = -1;
+                onSceneReady();
+            }
+        }
+        if (corridorRef.current) corridorRef.current.visible = hasEntered || camera.position.z < CORRIDOR_VISIBLE_Z;
+        if (emptyCorridorRef.current) emptyCorridorRef.current.visible = camera.position.z < ENTRANCE_DOORS_Z;
+    });
 
     return (
         <>
-            {/* === ROOM WARM-UP (pre-renders all rooms off-screen during preloader) === */}
-            {/* RoomWarmup mounts all 4 rooms 500 units below, compiles shaders via gl.compile(), 
-                then self-destructs and signals onSceneReady. This ensures both corridor segments
-                AND room shaders are pre-compiled before the user starts interacting. */}
-            <RoomWarmup onWarmupComplete={onSceneReady} isLowTier={isLowTier} />
-
-            {/* === GLOBAL LIGHTING === */}
-            {/* <ambientLight intensity={isLowTier ? 2.5 : 2.2} /> */}
-            {/* <directionalLight
-                position={[5, 10, 5]}
-                intensity={0.8}
-                color="#acacac"
-                castShadow={!isLowTier}
-                shadow-mapSize={[1024, 1024]}
-            /> */}
-            {/* <directionalLight position={[-5, 8, -10]} intensity={0.4} color="#ffffff" /> */}
-
-            {/* === EMPTY CORRIDOR (provides context during entrance) === */}
+            {!open && <HoldRendering />}
+            {/* === SAKURA GARDEN ENTRANCE (visible until entered) === */}
             {!hasEntered && (
-                <EmptyCorridor camera={camera} />
-            )}
-
-            {/* === ENTRANCE DOORS (visible until entered) === */}
-            {!hasEntered && (
-                <EntranceDoors
-                    position={[0, 0, ENTRANCE_DOORS_Z]}
+                <SakuraJourney
+                    onReady={handleGardenReady}
                     onComplete={handleEntranceComplete}
+                    welcome={isLoaded}
+                    lowTier={isLowTier}
                 />
             )}
 
-            {/* Separate SignSystem to avoid fragment nesting issues if any */}
-            {!hasEntered && (
-                <SignSystem position={[0, 0, ENTRANCE_DOORS_Z]} />
+
+            {/* Behind the still, or during the garden journey if that takes too long. */}
+            {gardenReady && (
+                <Suspense fallback={null}>
+                    {!hasEntered && (
+                        <group ref={(group) => { sleepUnseen(group); emptyCorridorRef.current = group; }} visible={false}>
+                            <EmptyCorridor camera={camera} />
+                        </group>
+                    )}
+                    <group ref={(group) => { sleepUnseen(group); corridorRef.current = group; }} visible={false}>
+                    <InfiniteCorridorManager
+                        onDoorEnter={handleDoorEnter}
+                        hideDoorsForSegments={hasEntered ? [] : [-1]}
+                        clipSegmentNeg1={!hasEntered}
+                        setCameraOverride={setCameraOverride}
+                    />
+                    </group>
+                    {!corridorReady && <Prepared root={corridorRef} onDone={handleCorridorReady} />}
+                    <TeleportRoom />
+                </Suspense>
             )}
-
-            {/* === INFINITE CORRIDOR (segment -1 SegmentDoors hidden during entrance) === */}
-            <InfiniteCorridorManager
-                onDoorEnter={handleDoorEnter}
-                hideDoorsForSegments={hasEntered ? [] : [-1]} // Hide segment -1's doors until entered
-                clipSegmentNeg1={!hasEntered} // Clip segment -1 visualization until entered
-                setCameraOverride={setCameraOverride}
-            />
-
-            {/* === TELEPORT ROOM (renders room directly during teleportation) === */}
-            <TeleportRoom />
+            {gardenReady && !roomsReady && (
+                <Suspense fallback={null}><RoomWarmup onDone={handleRoomsReady} onRoom={setRooms} /></Suspense>
+            )}
         </>
     );
 };

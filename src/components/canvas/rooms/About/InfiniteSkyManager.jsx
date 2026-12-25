@@ -104,7 +104,7 @@ const AwardButton = ({ onClick, texture, paintedTexture, width, height, position
                     map={paintedTexture}
                     transparent
                     opacity={0}
-                    side={THREE.DoubleSide}
+                    side={THREE.DoubleSide} forceSinglePass
                     alphaTest={0.5}
                     depthWrite={false}
                 />
@@ -120,7 +120,7 @@ const AwardButton = ({ onClick, texture, paintedTexture, width, height, position
                     ref={buttonRevealRef}
                     map={texture}
                     transparent
-                    side={THREE.DoubleSide}
+                    side={THREE.DoubleSide} forceSinglePass
                     alphaTest={0.1}
                     depthWrite={false}
                     uProgress={0.0}
@@ -374,7 +374,7 @@ const IntroMilestone = ({ z, scrollProgressRef }) => {
                 <meshBasicMaterial color="#ffffff"
                     map={avatarTexture}
                     transparent
-                    side={THREE.DoubleSide}
+                    side={THREE.DoubleSide} forceSinglePass
                     depthWrite={false}
                 />
             </mesh>
@@ -663,7 +663,7 @@ const AwardsMilestone = ({ z, scrollProgressRef }) => {
                         map={sotdPaintedTexture}
                         transparent
                         opacity={0}
-                        side={THREE.DoubleSide}
+                        side={THREE.DoubleSide} forceSinglePass
                         alphaTest={0.5}
                     />
                 </mesh>
@@ -674,7 +674,7 @@ const AwardsMilestone = ({ z, scrollProgressRef }) => {
                         ref={sotdCardRevealRef}
                         map={sotdTexture}
                         transparent
-                        side={THREE.DoubleSide}
+                        side={THREE.DoubleSide} forceSinglePass
                         uProgress={0.0}
                     />
                 </mesh>
@@ -724,7 +724,7 @@ const AwardsMilestone = ({ z, scrollProgressRef }) => {
                         map={sotmPaintedTexture}
                         transparent
                         opacity={0}
-                        side={THREE.DoubleSide}
+                        side={THREE.DoubleSide} forceSinglePass
                         alphaTest={0.5}
                     />
                 </mesh>
@@ -735,7 +735,7 @@ const AwardsMilestone = ({ z, scrollProgressRef }) => {
                         ref={sotmCardRevealRef}
                         map={sotmTexture}
                         transparent
-                        side={THREE.DoubleSide}
+                        side={THREE.DoubleSide} forceSinglePass
                         uProgress={0.0}
                     />
                 </mesh>
@@ -785,7 +785,7 @@ const AwardsMilestone = ({ z, scrollProgressRef }) => {
                         map={sotyPaintedTexture}
                         transparent
                         opacity={0}
-                        side={THREE.DoubleSide}
+                        side={THREE.DoubleSide} forceSinglePass
                         alphaTest={0.5}
                     />
                 </mesh>
@@ -796,7 +796,7 @@ const AwardsMilestone = ({ z, scrollProgressRef }) => {
                         ref={sotyCardRevealRef}
                         map={sotyTexture}
                         transparent
-                        side={THREE.DoubleSide}
+                        side={THREE.DoubleSide} forceSinglePass
                     />
                 </mesh>
                 {/* BUTTON */}
@@ -952,7 +952,7 @@ const JourneyMilestone = ({ z, scrollProgressRef }) => {
                     <meshBasicMaterial color="#fcf3c6"
                         map={uoTexture}
                         transparent
-                        side={THREE.DoubleSide}
+                        side={THREE.DoubleSide} forceSinglePass
                     />
                 </mesh>
                 {/* NAPIS NA WYSPIE (UO) - EDYTUJ TUTAJ */}
@@ -975,7 +975,7 @@ const JourneyMilestone = ({ z, scrollProgressRef }) => {
                     <meshBasicMaterial color="#fcf3c6"
                         map={freelanceTexture}
                         transparent
-                        side={THREE.DoubleSide}
+                        side={THREE.DoubleSide} forceSinglePass
                     />
                 </mesh>
                 {/* NAPIS NA WYSPIE (Freelance) - EDYTUJ TUTAJ */}
@@ -1298,7 +1298,7 @@ const SkillBalloon = ({ config, revealFactorRef, spreadFactorRef, timeRef }) => 
                         map={paintedTexture}
                         transparent
                         opacity={0}
-                        side={THREE.DoubleSide}
+                        side={THREE.DoubleSide} forceSinglePass
                         alphaTest={0.5}
                         depthWrite={false}
                     />
@@ -1331,7 +1331,7 @@ const SkillBalloon = ({ config, revealFactorRef, spreadFactorRef, timeRef }) => 
                         ref={balloonRevealRef}
                         map={texture}
                         transparent
-                        side={THREE.DoubleSide}
+                        side={THREE.DoubleSide} forceSinglePass
                         depthWrite={false}
                         uProgress={0.0}
                     />

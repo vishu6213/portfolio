@@ -1,0 +1,23 @@
+/* Page elements that lie above the drawings, in the colours of the woodblock print look. */
+.HeaderMenu .header__background {
+    background: linear-gradient(100deg, #f8e3cc, #f6ecdc 45%, #efe2e6) !important;
+    box-shadow: 0 8px 22px rgba(10, 8, 34, .28);
+}
+.HeaderMenu .border-path { stroke: #17143a; }
+.HeaderMenu .header__link span { color: #17143a; position: relative; }
+.HeaderMenu .header__link span::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: -4px;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #e2502f, #f0a848);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .45s cubic-bezier(.2, .7, .2, 1);
+}
+.HeaderMenu .header__link:hover span::after,
+.HeaderMenu .header__link.active span::after { transform: scaleX(1); }
+
+/* Inside the portfolio its round music button sits in the top right corner: leave room for it. */
+.in-portfolio .HeaderMenu { margin-right: 66px; }

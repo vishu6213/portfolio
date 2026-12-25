@@ -94,7 +94,7 @@ const PaperAirplane = ({ position = [0, 0, 0], rotation = [0, 0, 0], scale = 1, 
             <mesh ref={meshRef} geometry={geometry}>
                 <meshBasicMaterial
                     color={color}
-                    side={THREE.DoubleSide}
+                    side={THREE.DoubleSide} forceSinglePass
                 />
                 <Edges
                     linewidth={2}

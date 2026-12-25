@@ -2,6 +2,10 @@ import { useState, useCallback, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 
 import CorridorSegment, { SEGMENT_LENGTH } from './CorridorSegment';
+import { PetalFall } from './SakuraFx';
+import { CorridorAtmosphere } from './SakuraBalcony';
+import { CurtainClock } from './Curtains';
+import SakuraOutdoors from './SakuraOutdoors';
 
 /**
  * Wrapper to toggle segment visibility based on camera position.
@@ -55,10 +59,10 @@ const InfiniteCorridorManager = ({
     setCameraOverride // Function to take over camera control
 }) => {
     const { camera } = useThree();
-    // Pre-mount segments 0 and 1 so shaders compile during preloader.
+    // Pre-mount segment 0 so its shaders compile during preloader.
     // Segment -1 is NOT pre-mounted to avoid visual collision with entrance doors.
     // It mounts dynamically when camera reaches entrance (behind camera = invisible stutter).
-    const [activeSegments, setActiveSegments] = useState([0, 1]);
+    const [activeSegments, setActiveSegments] = useState([0]);
 
     // Calculate which segment the camera is in
     const getSegmentFromZ = useCallback((z) => {
@@ -69,12 +73,12 @@ const InfiniteCorridorManager = ({
     useFrame(() => {
         const currentSegment = getSegmentFromZ(camera.position.z);
 
-        // Render previous, current, and next segment
+        // Render previous, current, and next segment. Segment 0 ends at a closed gate, so nothing follows it.
         const shouldBeActive = [
             currentSegment - 1,
             currentSegment,
             currentSegment + 1
-        ];
+        ].filter((segment) => segment <= 0 && segment >= -1);        // -1 reaches back to the garden's gate; nothing is seen behind it
 
         // Check if we need to update
         const needsUpdate = shouldBeActive.some(seg => !activeSegments.includes(seg)) ||
@@ -87,6 +91,10 @@ const InfiniteCorridorManager = ({
 
     return (
         <group>
+            <CurtainClock />
+            <CorridorAtmosphere />
+            <SakuraOutdoors />
+            <PetalFall />
             {activeSegments.map((segmentIndex) => (
                 <SegmentVisibilityWrapper key={`seg-wrap-${segmentIndex}`} segmentIndex={segmentIndex}>
                     <CorridorSegment

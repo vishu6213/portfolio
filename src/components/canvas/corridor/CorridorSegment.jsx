@@ -116,21 +116,9 @@ const CorridorSegment = ({
                 zClip={zClip}
             />
 
-            {/* === VISHUNOLOGY BRAND SIGN ON SIDE WALL === */}
-            <Text
-                position={[-3.46, 0.4, zOffset - 8]}
-                rotation={[0, Math.PI / 2, 0]}
-                fontSize={0.32}
-                color="#311059"
-                anchorX="center"
-                anchorY="middle"
-                font="/fonts/CabinSketch-Bold.ttf"
-            >
-                vishu
-            </Text>
-
             {/* === WELCOME AREA (Start of segment) - MOVED CLOSER === */}
-            <group position={[0, 0, zOffset - 2]}>
+            {/* Stretch -1 only reaches back to the garden's gate; its own welcome would stand far behind that, unseen */}
+            {segmentIndex >= 0 && <group position={[0, 0, zOffset - 2]}>
                 {/* VISHU Text - centered (VISHU letters adjusted internally) */}
                 <HeroText position={[0, -0.1, -0.1]} />
 
@@ -140,17 +128,7 @@ const CorridorSegment = ({
 
                 {/* Doodles around avatar */}
                 <Doodles />
-
-                {/* Segment number (debug - can remove later) */}
-                <Text
-                    position={[1.7, 1.4, 0.3]}
-                    fontSize={0.12}
-                    color="#ccc"
-                    anchorX="center"
-                >
-                    #{segmentIndex}
-                </Text>
-            </group>
+            </group>}
 
             {/* === DOOR SECTIONS (wall + door + label as one unit) === */}
             {/* Hidden during entrance animation for segment -1 */}
@@ -191,6 +169,8 @@ const CorridorSegment = ({
                 <SegmentDoors
                     position={[0, 0, zOffset - SEGMENT_LENGTH + 5]}
                     corridorHeight={3.5}
+                    isExit={segmentIndex === 0}
+                    setCameraOverride={setCameraOverride}
                 />
             )}
         </group>

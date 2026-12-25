@@ -6,6 +6,7 @@ gsap.registerPlugin(Observer);
 import { useThree, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useAchievements } from '../context/AchievementsContext';
+import { SCROLL_START_Z, SCROLL_END_Z, corridorState } from '../components/canvas/corridor/sakuraTheme';
 
 // Door positions for auto-glance
 const DOOR_POSITIONS = [
@@ -14,6 +15,24 @@ const DOOR_POSITIONS = [
     { z: -48, side: 'left' },
     { z: -62, side: 'right' },
 ];
+
+// Walking pace. The speed is limited and independent of the frame rate, so a hard flick of the wheel
+// or a fast screen never makes the camera race down the corridor.
+const WHEEL_SCALE = 0.55;  // share of scrollSpeed that one turn of the wheel moves
+const MAX_SPEED = 10;      // units per second
+const MAX_LEAD = 8;        // how far the walk continues at most once the visitor stops scrolling
+const WALK_SMOOTH_TIME = 0.32;
+
+/** Critically damped spring with a speed limit: starts and stops softly. Returns [position, velocity]. */
+const smoothDamp = (from, to, velocity, dt) => {
+    const omega = 2 / WALK_SMOOTH_TIME;
+    const x = omega * dt;
+    const decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+    const maxChange = MAX_SPEED * WALK_SMOOTH_TIME;
+    const change = THREE.MathUtils.clamp(from - to, -maxChange, maxChange);
+    const step = (velocity + omega * change) * dt;
+    return [from - change + (change + step) * decay, (velocity - omega * step) * decay];
+};
 
 /**
  * useInfiniteCamera Hook
@@ -36,6 +55,7 @@ const useInfiniteCamera = ({
     // Camera tracking
     const targetZ = useRef(28);
     const currentZ = useRef(28);
+    const velocityZ = useRef(0);
     const parallax = useRef({ x: 0, y: 0 });
     const targetParallax = useRef({ x: 0, y: 0 });
     const glanceOffset = useRef(0);
@@ -94,6 +114,7 @@ const useInfiniteCamera = ({
 
             targetZ.current = camera.position.z;
             currentZ.current = camera.position.z;
+            velocityZ.current = 0;
 
             // Sync parallax with CURRENT camera position ONLY if we just enabled
             // To prevent snapping when achievements update the component
@@ -122,7 +143,7 @@ const useInfiniteCamera = ({
         if (!scrollEnabledRef.current) return;
 
         e.preventDefault();
-        const delta = e.deltaY * scrollSpeed;
+        const delta = e.deltaY * scrollSpeed * WHEEL_SCALE;
         targetZ.current -= delta;
         unlockAchievement('corridor_explore');
     }, [scrollSpeed, unlockAchievement]);
@@ -295,7 +316,10 @@ const useInfiniteCamera = ({
     }, [handleWheel, handleMouseMove, handleKeyDown, handleTouchStart, handleTouchMove, handleDeviceOrientation, requestGyroscopePermission]);
 
     // Main camera update loop
-    useFrame(() => {
+    useFrame((_, delta) => {
+        const dt = Math.min(delta, 0.05);
+        const perFrame = (rate) => 1 - (1 - rate) ** (dt * 60); // rates below are meant for 60 frames per second
+
         // If camera override is active, let external code control the camera
         if (cameraOverride.current) {
             return;
@@ -319,11 +343,11 @@ const useInfiniteCamera = ({
         // Smooth parallax - always update when parallax is enabled
         if (parallaxActive) {
             const parallaxSmoothing = justEnabled.current ? 0.02 : smoothing * 0.8;
-            parallax.current.x = THREE.MathUtils.lerp(parallax.current.x, targetParallax.current.x, parallaxSmoothing);
-            parallax.current.y = THREE.MathUtils.lerp(parallax.current.y, targetParallax.current.y, parallaxSmoothing);
+            parallax.current.x = THREE.MathUtils.lerp(parallax.current.x, targetParallax.current.x, perFrame(parallaxSmoothing));
+            parallax.current.y = THREE.MathUtils.lerp(parallax.current.y, targetParallax.current.y, perFrame(parallaxSmoothing));
 
             // Smooth swipe glance (mobile horizontal swipe)
-            swipeGlance.current = THREE.MathUtils.lerp(swipeGlance.current, targetSwipeGlance.current, 0.08);
+            swipeGlance.current = THREE.MathUtils.lerp(swipeGlance.current, targetSwipeGlance.current, perFrame(0.08));
         }
 
         // After a bit, normal smoothing
@@ -333,8 +357,12 @@ const useInfiniteCamera = ({
 
         // Z movement and door glance - only when scroll is enabled
         if (scrollActive) {
+            // The corridor ends at the closed gate (and behind the visitor at the entrance)
+            targetZ.current = THREE.MathUtils.clamp(targetZ.current, currentZ.current - MAX_LEAD, currentZ.current + MAX_LEAD);
+            targetZ.current = THREE.MathUtils.clamp(targetZ.current, SCROLL_END_Z, SCROLL_START_Z);
+
             // Smooth Z movement
-            currentZ.current = THREE.MathUtils.lerp(currentZ.current, targetZ.current, smoothing);
+            [currentZ.current, velocityZ.current] = smoothDamp(currentZ.current, targetZ.current, velocityZ.current, dt);
 
             // Auto-glance proximity check
             targetGlance.current = calculateGlance(currentZ.current, currentSegment.current);
@@ -344,7 +372,7 @@ const useInfiniteCamera = ({
             const isReleasing = Math.abs(targetGlance.current) < Math.abs(glanceOffset.current);
             const lerpSpeed = isReleasing ? 0.08 : 0.03;
 
-            glanceOffset.current = THREE.MathUtils.lerp(glanceOffset.current, targetGlance.current, lerpSpeed);
+            glanceOffset.current = THREE.MathUtils.lerp(glanceOffset.current, targetGlance.current, perFrame(lerpSpeed));
 
             // Apply Z position to camera (only when scroll enabled)
             camera.position.z = currentZ.current;
@@ -433,11 +461,13 @@ const useInfiniteCamera = ({
     // Function to enable/disable camera override
     const setCameraOverride = useCallback((active) => {
         cameraOverride.current = active;
+        corridorState.cameraTaken = active;
         if (!active) {
             // When releasing override, sync our state with current camera position
             const z = camera.position.z;
             targetZ.current = z;
             currentZ.current = z;
+            velocityZ.current = 0;
 
             // Recalculate current segment immediately
             const initSegment = Math.floor((10 - z) / segmentLength);

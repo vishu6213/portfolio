@@ -181,7 +181,7 @@ const Cloud = ({
                 transparent
                 opacity={baseOpacity}
                 depthWrite={false}
-                side={THREE.DoubleSide}
+                side={THREE.DoubleSide} forceSinglePass
             />
         </mesh>
     );

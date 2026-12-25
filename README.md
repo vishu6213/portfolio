@@ -23,7 +23,7 @@ An award-winning, Awwwards-inspired 3D infinite corridor portfolio and interacti
 
 This portfolio is an interactive virtual space built to merge playful tactile aesthetics (torn paper, pencil sketches, sticker textures) with cutting-edge 3D WebGL graphics and spatial audio. 
 
-Visitors walk down an **infinite 3D corridor**, explore custom-themed rooms, interact with 3D objects, trigger easter eggs, and seamlessly transition into an integrated **Zero WebGL narrative experience**.
+Visitors walk down an **infinite 3D corridor**, explore custom-themed rooms, interact with 3D objects, trigger easter eggs, and seamlessly transition into an integrated **WebGL narrative experience**.
 
 ---
 
@@ -39,7 +39,7 @@ Visitors walk down an **infinite 3D corridor**, explore custom-themed rooms, int
   - Automatically switches ambient audio per section (breeze, sky wind, city hum, ocean waves).
   - Instant mobile audio unlock on first interaction.
 - 🏆 **Interactive Gamification & Achievements**: Dynamic achievement unlocks for exploring rooms, discovering hidden bugs, clicking the cat, and traversing the corridor.
-- 🔴 **Seamless Zero 3D Narrative Loop**: Integrated high-energy crimson WebGL experience featuring procedural shaders, instant heart-gesture unlock, and seamless loopback to the main entrance doors upon completion.
+- 🌌 **Seamless 3D Narrative Loop**: Integrated aurora-night WebGL experience featuring procedural shaders, instant heart-gesture unlock, and seamless loopback to the main entrance doors upon completion.
 
 ---
 
@@ -77,7 +77,7 @@ Visitors walk down an **infinite 3D corridor**, explore custom-themed rooms, int
 | **Gallery (`/gallery`)**| *City Ambience* | 3D interactive clothesline showcase presenting flagship AI and Full-Stack applications. |
 | **Studio (`/studio`)** | *Clean Studio Silence* | Interactive infinite monitor tower and custom workspace showcase. |
 | **Contact (`/contact`)**| *Ocean Waves at Pier*| Floating nautical barrel dock with direct social and inquiry portals. |
-| **Zero Narrative** | *Zero Cinematic Score* | Intense crimson 3D narrative journey with heart-drawing entry and Tap-Hold corridor return loop. |
+| **Night Narrative** | *Cinematic Score* | Aurora-night 3D narrative journey with heart-drawing entry and Tap-Hold corridor return loop. |
 
 ---
 
@@ -138,7 +138,7 @@ portfolio/
 │   ├── images/               # Overlay & asset textures
 │   ├── sounds/               # Section ambient audios & SFX
 │   ├── textures/             # 3D room, door & sketch textures
-│   └── zero/                 # Integrated Zero WebGL experience
+│   └── experience/           # Integrated WebGL experience
 ├── src/
 │   ├── components/
 │   │   ├── canvas/           # Three.js / R3F Canvas components
