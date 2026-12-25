@@ -11,15 +11,15 @@ const ROOMS = [GalleryRoom, StudioRoom, AboutRoom, ContactRoom];      // in the 
 const noop = () => {};
 
 /** Prepares what stands beside it as soon as everything there has loaded. */
-export const Prepared = ({ root, onDone }) => {
+export const Prepared = ({ root, onDone, budget, atOnce }) => {
     const { gl, scene, camera } = useThree();
     const done = useRef(onDone);
     useEffect(() => { done.current = onDone; }, [onDone]);
     useEffect(() => {
         let alive = true;
-        prepare({ gl, scene, camera, root: root.current, alive: () => alive }).then(() => { if (alive) done.current(); });
+        prepare({ gl, scene, camera, root: root.current, budget, atOnce, alive: () => alive }).then(() => { if (alive) done.current(); });
         return () => { alive = false; };
-    }, [gl, scene, camera, root]);
+    }, [gl, scene, camera, root, budget, atOnce]);
     return null;
 };
 

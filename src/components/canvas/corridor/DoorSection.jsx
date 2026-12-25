@@ -13,6 +13,7 @@ import { useScene } from '../../../context/SceneContext';
 import { useAchievements } from '../../../context/AchievementsContext';
 import { useAudio } from '../../../context/AudioManager';
 import { isTouchDevice } from '../../../utils/deviceDetect';
+import { PHONE } from '../../../utils/gpu/phone';
 import { switchSectionAudio } from '../../../utils/audioManager';
 
 // Constants from CorridorSegment
@@ -527,7 +528,7 @@ const DoorSection = ({
                         // If it timed out, we still use the current mode preference
                         openDoor(useFastMode);
                     }
-                }, 8000);
+                }, PHONE ? 25000 : 8000);           // a phone loads the room only now
             }
         });
     }, [camera, side, isOpen, isAnimating, setCameraOverride, isFastTeleport]);

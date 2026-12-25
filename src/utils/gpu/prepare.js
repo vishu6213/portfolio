@@ -167,7 +167,7 @@ export const queueTextureUploads = (gl) => {
     };
 };
 
-const texturesOf = (material) => {
+export const texturesOf = (material) => {
     const found = [];
     const look = (value) => {
         if (value?.isTexture) found.push(value);

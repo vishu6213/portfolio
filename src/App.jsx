@@ -13,7 +13,7 @@ import ScreenReaderOverlay from './components/ui/ScreenReaderOverlay';
 import { useDocumentMeta } from './hooks/useDocumentMeta';
 import { queueTextureUploads } from './utils/gpu/prepare';
 import RotatePhonePrompt from './components/ui/RotatePhonePrompt';
-import { isTouchDevice } from './utils/deviceDetect';
+import { PHONE } from './utils/gpu/phone';
 import PhoneSharpness from './utils/gpu/PhoneSharpness';
 
 // Lazy load the heavy 3D experience
@@ -88,7 +88,6 @@ function ResponsiveCamera() {
   return null;
 }
 
-const PHONE = isTouchDevice();
 // The experience hums on deep bass drones; they would clash with the melody of the section's music
 const EXPERIENCE_DRONE_LEVEL = 0;
 // Prepare the first live frames during the corridor, then let WebGL sleep until entry.
@@ -210,9 +209,12 @@ function AppContent() {
   const handleStudioReady = useCallback(() => setStudioReady(true), []);
   const [asking, setAsking] = useState(false);           // the prompt to turn the phone covers everything
   // The studio page takes a second or two to start, on the same processor as everything else. A computer does that
-  // behind the still picture. A phone has enough to do by then: there it starts behind the prompt or on arrival.
+  // behind the still picture. A phone has no memory to spare: there it exists only during a visit.
   const [studioStarted, setStudioStarted] = useState(!PHONE);
-  if (!studioStarted && (asking || currentRoom === 'studio')) setStudioStarted(true);
+  if (PHONE && studioStarted !== (currentRoom === 'studio')) {
+    setStudioStarted(!studioStarted);
+    setStudioReady(false);
+  }
   const [dpr, setDpr] = useState(settings.dpr);
 
   const hasTransparentBackground = currentRoom === 'studio';

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { CARD } from './eveningTheme';
+import { PHONE } from '../../../../utils/gpu/phone';
 
 const W = 1100;
 const H = Math.round((W * CARD.height) / CARD.width);
+const FINE = PHONE ? 0.65 : 1;         // pixels per unit of the painting
 const M = 66;                       // margin of the print
 const TOP = 92;
 const SHOT = 0.625;                  // height of a screenshot for a width of one
@@ -55,9 +57,10 @@ const silk = (ctx) => {
 
 const toTexture = (paint) => {
     const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
+    canvas.width = Math.round(W * FINE);
+    canvas.height = Math.round(H * FINE);
     const ctx = canvas.getContext('2d');
+    ctx.scale(FINE, FINE);
     ctx.textBaseline = 'alphabetic';
     silk(ctx);
     const picture = paint(ctx);

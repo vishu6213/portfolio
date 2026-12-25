@@ -8,6 +8,7 @@ import TeleportRoom from './corridor/TeleportRoom';
 import useInfiniteCamera from '../../hooks/useInfiniteCamera';
 import { useScene } from '../../context/SceneContext';
 import { rush } from '../../utils/gpu/prepare';
+import { PHONE } from '../../utils/gpu/phone';
 import { sleepUnseen } from '../../utils/gpu/economy';
 import { corridorState } from './corridor/sakuraTheme';
 
@@ -85,7 +86,7 @@ const Experience = ({ isLoaded, onSceneReady, onProgress, studioReady, performan
     const corridorRef = useRef();
     const [gardenReady, setGardenReady] = useState(false);
     const [corridorReady, setCorridorReady] = useState(false);
-    const [roomsReady, setRoomsReady] = useState(false);
+    const [roomsReady, setRoomsReady] = useState(PHONE);          // a phone prepares a room at its door (RoomInterior)
     const handleGardenReady = useCallback(async () => {
         await corridorCode;              // evaluating it takes a moment too, better behind the loading screen
         rush.on = corridorState.warming = true;
@@ -106,7 +107,7 @@ const Experience = ({ isLoaded, onSceneReady, onProgress, studioReady, performan
     const handleRoomsReady = useCallback(() => setRoomsReady(true), []);
     const allReady = corridorReady && roomsReady && studioReady;
     useEffect(() => {
-        if (gardenReady) onProgress(0.3 + (corridorReady ? 0.2 : 0) + (studioReady ? 0.2 : 0) + 0.3 * rooms);
+        if (gardenReady) onProgress(0.3 + (corridorReady ? 0.2 : 0) + (studioReady ? 0.2 : 0) + 0.3 * (PHONE ? 1 : rooms));
         if (allReady) setOpen(true);
     }, [gardenReady, corridorReady, studioReady, rooms, allReady, onProgress]);
     // The still leaves once the living garden runs evenly behind it

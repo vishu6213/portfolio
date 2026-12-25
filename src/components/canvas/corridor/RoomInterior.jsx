@@ -1,9 +1,11 @@
-import { useMemo, memo, Suspense, useEffect } from 'react';
+import { useMemo, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Text } from '@react-three/drei';
 import * as THREE from 'three';
 import { SAKURA } from './sakuraTheme';
 import { useSakuraTextures } from './useSakuraTextures';
 import AnimationBackdrop from './AnimationBackdrop';
+import { Prepared } from './RoomWarmup';
+import { PHONE, release } from '../../../utils/gpu/phone';
 
 // Eagerly import room components - textures are preloaded during the preloader phase
 import GalleryRoom from '../rooms/Gallery/GalleryRoom';
@@ -46,6 +48,37 @@ const litPlane = (width, height, axis, towardsLight) => {
     }
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     return geometry;
+};
+
+/**
+ * On a phone only the visited room is in memory: it is prepared behind the closed door, which opens once all of it
+ * is on the GPU, and its pictures leave the GPU with the visitor. Computers have prepared every room before.
+ */
+const Visit = ({ Room, onReady, ...props }) => {
+    const root = useRef();
+    const waitingFor = useRef(new Set(['room', 'gpu'])).current;
+    const [shown, setShown] = useState(!PHONE);
+    const done = (part) => {
+        if (!waitingFor.delete(part) || waitingFor.size) return;
+        setShown(true);
+        onReady?.();
+    };
+    const latest = useRef(done);
+    latest.current = done;
+    const roomReady = useCallback(() => latest.current('room'), []);
+    const gpuReady = useCallback(() => latest.current('gpu'), []);
+    useLayoutEffect(() => {
+        const group = root.current;
+        return () => { if (PHONE) release(group); };
+    }, []);
+    return (
+        <group ref={root} visible={shown}>
+            <Suspense fallback={null}>
+                <Room {...props} onReady={PHONE ? roomReady : onReady} />
+                {PHONE && <Prepared root={root} onDone={gpuReady} budget={14} atOnce={6} />}
+            </Suspense>
+        </group>
+    );
 };
 
 /**
@@ -213,9 +246,7 @@ const RoomInterior = memo(({ label, showRoom, onReady, isExiting }) => {
                         // === NEW GALLERY ROOM ===
                         // Positioned at the end of the corridor
                         <group position={[0, -0.5, -corridorDepth]}>
-                            <Suspense fallback={null}>
-                                <GalleryRoom showRoom={showRoom} onReady={onReady} isExiting={isExiting} />
-                            </Suspense>
+                            <Visit Room={GalleryRoom} showRoom={showRoom} onReady={onReady} isExiting={isExiting} />
                         </group>
                     ) : label === 'THE STUDIO' ? (
                         // === STUDIO SECTION (Rendered via IFrame in App.jsx) ===
@@ -225,16 +256,12 @@ const RoomInterior = memo(({ label, showRoom, onReady, isExiting }) => {
                     ) : label === 'THE ABOUT' ? (
                         // === NEW ABOUT ROOM ===
                         <group position={[0, -0.5, -corridorDepth]}>
-                            <Suspense fallback={null}>
-                                <AboutRoom showRoom={showRoom} onReady={onReady} isExiting={isExiting} />
-                            </Suspense>
+                            <Visit Room={AboutRoom} showRoom={showRoom} onReady={onReady} isExiting={isExiting} />
                         </group>
                     ) : label === "LET'S CONNECT" ? (
                         // === NEW CONTACT ROOM ===
                         <group position={[0, -0.5, -corridorDepth]}>
-                            <Suspense fallback={null}>
-                                <ContactRoom showRoom={showRoom} onReady={onReady} isExiting={isExiting} />
-                            </Suspense>
+                            <Visit Room={ContactRoom} showRoom={showRoom} onReady={onReady} isExiting={isExiting} />
                         </group>
                     ) : (
                         // === DEFAULT GENERIC ROOM (For other sections) ===

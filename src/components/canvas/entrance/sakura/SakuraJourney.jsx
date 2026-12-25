@@ -7,6 +7,7 @@ import { switchSectionAudio } from '../../../../utils/audioManager';
 import { useAchievements } from '../../../../context/AchievementsContext';
 import { useAudio } from '../../../../context/AudioManager';
 import { prepare } from '../../../../utils/gpu/prepare';
+import { PHONE } from '../../../../utils/gpu/phone';
 import { SAKURA, corridorState } from '../../corridor/sakuraTheme';
 import { createGarden } from './gardenWorld';
 
@@ -118,8 +119,11 @@ const SakuraJourney = ({ onReady, onComplete, welcome, lowTier }) => {
     const parting = useRef(new Map()).current;
     useEffect(() => {
         clearTimeout(parting.get(garden));
-        return () => { parting.set(garden, setTimeout(() => garden.dispose(), 0)); };
-    }, [garden, parting]);
+        return () => { parting.set(garden, setTimeout(() => {
+            garden.dispose();
+            if (PHONE) Object.values(textures).forEach((texture) => texture.dispose());
+        }, 0)); };
+    }, [garden, parting, textures]);
 
     const trip = useRef({ goal: 0, now: 0, speed: 0, released: false, walk: 0, creaked: false, clock: 0 }).current;
     const lean = useRef(new THREE.Vector2()).current;
