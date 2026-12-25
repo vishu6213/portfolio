@@ -135,7 +135,7 @@ const CorridorSegment = ({
                 <HeroText position={[0, -0.1, -0.1]} />
 
                 {/* Avatar - center */}
-                <Avatar position={[0, -0.61, -0.3]} />
+                <Avatar position={[0, 0, -0.65]} />
 
 
                 {/* Doodles around avatar */}

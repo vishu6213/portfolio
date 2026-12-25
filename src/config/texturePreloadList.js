@@ -46,6 +46,11 @@ export const CORRIDOR_TEXTURES = [
     '/textures/corridor/ceiling_texture.webp',
     '/textures/corridor/ceiling_wood_panels.webp',
     '/textures/corridor/avatar_sketch.webp',
+    '/textures/corridor/sakura/hero_body.webp',
+    '/textures/corridor/sakura/hero_jeans.webp',
+    '/textures/corridor/sakura/hero_tassel.webp',
+    '/textures/corridor/sakura/hero_blink.webp',
+    '/textures/corridor/sakura/glow.webp',
     '/textures/corridor/yuta_avatar.png',
     // Double doors (end of corridor)
     '/textures/corridor/doors/frame_sketch.webp',
