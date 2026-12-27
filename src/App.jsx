@@ -16,6 +16,7 @@ import RotatePhonePrompt from './components/ui/RotatePhonePrompt';
 import { PHONE } from './utils/gpu/phone';
 import PhoneSharpness from './utils/gpu/PhoneSharpness';
 import QuickButton from './components/quick/QuickButton';
+import WalkHint from './components/ui/WalkHint';
 import { useQuickView } from './components/quick/useQuickView';
 import GuideCorner from './components/guide/GuideCorner';
 import MailSheet from './components/mail/MailSheet';
@@ -294,6 +295,7 @@ function AppContent() {
         )}
       </div>
       {hasEntered && !quick.open && !currentRoom && !isTeleporting && <QuickButton onOpen={quick.show} />}
+      {hasEntered && !quick.open && !currentRoom && !isTeleporting && <WalkHint />}
       <MailSheet />
       {quick.open && <Suspense fallback={null}><QuickView onClose={quick.hide} /></Suspense>}
       {currentRoom !== 'studio' && !quick.open && <RotatePhonePrompt onShown={setAsking} />}

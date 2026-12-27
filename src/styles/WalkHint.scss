@@ -1,0 +1,57 @@
+.walk-hint {
+    position: fixed;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    left: 50%;
+    z-index: 104;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 36px;
+    padding: 0 16px 0 12px;
+    border: 1px solid rgba(255, 224, 170, 0.65);
+    border-radius: 18px;
+    background: rgba(38, 24, 29, 0.78);
+    color: #ffebc7;
+    font: 600 13px/1 Georgia, 'Times New Roman', serif;
+    white-space: nowrap;
+    pointer-events: none;                       // never in the way of the corridor
+    transform: translateX(-50%);
+    animation: walk-hint-in 0.8s 1.2s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    transition: opacity 0.5s ease;
+
+    &.leaving { opacity: 0; }
+
+    i {
+        position: relative;
+        width: 14px;
+        height: 22px;
+        border: 1.5px solid #ffd27a;
+        border-radius: 8px;
+
+        &::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 50%;
+            width: 3px;
+            height: 5px;
+            margin-left: -1.5px;
+            border-radius: 2px;
+            background: #ffd27a;
+            animation: walk-hint-wheel 1.6s ease-in-out infinite;
+        }
+        &.finger::after { animation-direction: reverse; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+        i::after { animation: none; }
+    }
+}
+
+@keyframes walk-hint-in { from { opacity: 0; transform: translate(-50%, 16px); } }
+@keyframes walk-hint-wheel {
+    0% { opacity: 0; transform: translateY(0); }
+    30%, 60% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(8px); }
+}

@@ -8,7 +8,7 @@ const AchievementPopup = () => {
     const { activePopup } = useAchievements();
     const { isMuted, toggleMute, setGlobalVolume } = useAudio();
 
-    if (!activePopup) return null;
+    if (!activePopup || activePopup.id === 'corridor_explore') return null;   // WalkHint says that one
 
     const data = ACHIEVEMENTS[activePopup.id];
     if (!data) return null;
