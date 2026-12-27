@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useScene } from '../context/SceneContext';
+import { NAME, ROLE, SITE } from '../data/profile';
 
 /**
  * useDocumentMeta — Dynamic Meta Tags & Virtual Routing (History API)
@@ -8,13 +9,13 @@ import { useScene } from '../context/SceneContext';
 const ROOM_META = {
     null: {
         path: '/',
-        title: 'Vishvajeet Tiwari — Developer, Creator & Digital Builder',
-        description: 'Portfolio of Vishvajeet Tiwari, a developer and digital creator building modern websites, digital products and interactive web experiences.',
+        title: `${NAME} — ${ROLE}`,
+        description: `Portfolio of ${NAME}, ${ROLE}: AI agents, RAG systems and modern web apps, shown in an interactive 3D Japanese garden.`,
     },
     about: {
         path: '/about',
         title: 'About Me — Vishvajeet Tiwari Portfolio',
-        description: 'Learn about Vishvajeet Tiwari — a developer and digital creator focused on building useful, visually distinctive web experiences.',
+        description: 'Learn about Vishvajeet Tiwari — ServiceNow & AI Engineer: skills, journey and certificates.',
     },
     gallery: {
         path: '/gallery',
@@ -29,7 +30,7 @@ const ROOM_META = {
     contact: {
         path: '/contact',
         title: 'Contact — Vishvajeet Tiwari Portfolio',
-        description: 'Get in touch with Vishvajeet Tiwari. Find social media links and contact forms in this interactive 3D contact room.',
+        description: 'Get in touch with Vishvajeet Tiwari. Find LinkedIn, email, Telegram and Instagram in this interactive 3D harbour.',
     },
 };
 
@@ -74,12 +75,12 @@ export function useDocumentMeta() {
         if (ogDesc) ogDesc.setAttribute('content', meta.description);
 
         const ogUrl = document.querySelector('meta[property="og:url"]');
-        if (ogUrl) ogUrl.setAttribute('content', `https://vishvajeet.com${meta.path}`);
+        if (ogUrl) ogUrl.setAttribute('content', `${SITE}${meta.path}`);
 
         // Update canonical link
         const canonicalTag = document.querySelector('link[rel="canonical"]');
         if (canonicalTag) {
-            canonicalTag.setAttribute('href', `https://vishvajeet.com${meta.path}`);
+            canonicalTag.setAttribute('href', `${SITE}${meta.path}`);
         }
 
         // Push to browser history

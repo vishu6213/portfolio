@@ -11,13 +11,18 @@ import NavigationUI from './components/ui/NavigationUI';
 import GlobalOverlay from './components/ui/GlobalOverlay';
 import ScreenReaderOverlay from './components/ui/ScreenReaderOverlay';
 import { useDocumentMeta } from './hooks/useDocumentMeta';
-import { queueTextureUploads } from './utils/gpu/prepare';
+import { queueTextureUploads, rush } from './utils/gpu/prepare';
 import RotatePhonePrompt from './components/ui/RotatePhonePrompt';
 import { PHONE } from './utils/gpu/phone';
 import PhoneSharpness from './utils/gpu/PhoneSharpness';
+import QuickButton from './components/quick/QuickButton';
+import { useQuickView } from './components/quick/useQuickView';
+import GuideCorner from './components/guide/GuideCorner';
+import MailSheet from './components/mail/MailSheet';
 
 // Lazy load the heavy 3D experience
 const Experience = lazy(() => import('./components/canvas/Experience'));
+const QuickView = lazy(() => import('./components/quick/QuickView'));
 
 import './styles/main.scss';
 
@@ -180,7 +185,12 @@ function AppContent() {
   const [isLoaded, setIsLoaded] = useState(false);
   const [studioCoversCanvas, setStudioCoversCanvas] = useState(false);
   const { settings, tier } = usePerformance();
-  const { currentRoom, exitRequested, isTeleporting } = useScene();
+  const { currentRoom, exitRequested, isTeleporting, hasEntered } = useScene();
+  const quick = useQuickView();
+  // Whoever comes straight to /quick gets a plain, light page; the 3D world starts loading when they close it
+  const [begun, setBegun] = useState(!quick.open);
+  if (!begun && !quick.open) setBegun(true);
+  useEffect(() => { rush.held = quick.open; }, [quick.open]);
 
   useEffect(() => {
     initAudio();
@@ -224,12 +234,12 @@ function AppContent() {
       <DocumentMetaBridge />
       <GlobalAudioEnabler />
       <div className="app">
-        {studioStarted && (
+        {begun && studioStarted && (
           <StudioIframe isVisible={currentRoom === 'studio' && !exitRequested} onCover={setStudioCoversCanvas} onReady={handleStudioReady} />
         )}
         <div className="canvas-wrapper">
-          <Canvas
-            frameloop={asking || (studioCoversCanvas && !exitRequested && !isTeleporting && currentRoom === 'studio') ? 'never' : 'always'}
+          {begun && <Canvas
+            frameloop={asking || quick.open || (studioCoversCanvas && !exitRequested && !isTeleporting && currentRoom === 'studio') ? 'never' : 'always'}
             onCreated={({ gl }) => {
               queueTextureUploads(gl);
               gl.debug.checkShaderErrors = import.meta.env.DEV;   // asking the driver for errors makes the page wait for it
@@ -269,7 +279,7 @@ function AppContent() {
                 performanceTier={tier}
               />
             </Suspense>
-          </Canvas>
+          </Canvas>}
         </div>
 
         {/* Navigation UI - Hamburger, Map, Back, Audio */}
@@ -279,10 +289,14 @@ function AppContent() {
             <GlobalOverlay />
             <PaperTransition />
             <ScreenReaderOverlay />
+            <GuideCorner onQuick={quick.show} hidden={quick.open} />
           </>
         )}
       </div>
-      {currentRoom !== 'studio' && <RotatePhonePrompt onShown={setAsking} />}
+      {hasEntered && !quick.open && !currentRoom && !isTeleporting && <QuickButton onOpen={quick.show} />}
+      <MailSheet />
+      {quick.open && <Suspense fallback={null}><QuickView onClose={quick.hide} /></Suspense>}
+      {currentRoom !== 'studio' && !quick.open && <RotatePhonePrompt onShown={setAsking} />}
     </>
   );
 }

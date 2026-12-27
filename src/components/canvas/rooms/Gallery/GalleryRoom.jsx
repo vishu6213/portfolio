@@ -6,59 +6,19 @@ import { useScene } from '../../../../context/SceneContext';
 import { useAchievements } from '../../../../context/AchievementsContext';
 import { useAudio } from '../../../../context/AudioManager';
 import { useGalleryProjects } from '../../../../hooks/useSanityData';
-import { additionalProjects } from '../../../../data/projects';
+import { GALLERY_PROJECTS } from '../../../../data/galleryProjects';
 import EveningLake from './EveningLake';
 import EveningDrift from './EveningDrift';
 import Veranda from './Veranda';
 import Wisteria from './Wisteria';
 import HangingScroll from './HangingScroll';
 import { scrollArt } from './scrollArt';
-import { CARD, EVENING, light, projectPicture } from './eveningTheme';
+import { CARD, EVENING, light } from './eveningTheme';
 
-// Real screenshots of the live sites. The RAG system has no public link yet, so its picture is a designed preview.
-const FALLBACK_PROJECTS = [
-    {
-        id: 'neurobase',
-        title: 'Neurobase',
-        category: 'Web3 AI agent',
-        front: projectPicture('neurobase'),
-        detail: projectPicture('neurobase_detail'),
-        url: 'https://neurobase-ai-zeta.vercel.app/',
-        description: 'AI agentic crypto companion: swap, analyze, and send tokens securely via conversational chat.',
-        techStack: ['React', 'JavaScript', 'Tailwind', 'HTML'],
-    },
-    {
-        id: 'rag',
-        title: 'RAG System',
-        category: 'AI engine',
-        front: projectPicture('rag'),
-        detail: projectPicture('rag_detail'),
-        url: '', // no live link yet: the scroll then shows no "Open project" button
-        description: 'Highly optimized Retrieval-Augmented Generation engine for hallucination-free querying over private documents.',
-        techStack: ['React', 'JavaScript', 'Tailwind', 'HTML'],
-    },
-    ...additionalProjects.map(({ id, title, category, image, url, shortDescription, tags }) => ({
-        id, title, category, url,
-        front: image,
-        detail: projectPicture(`${id}_detail`),
-        description: shortDescription,
-        techStack: tags,
-    })),
-    {
-        id: 'team-task-manager',
-        title: 'Team Task Manager',
-        category: 'Web application',
-        front: projectPicture('task-manager'),
-        detail: projectPicture('task-manager_detail'),
-        url: 'https://team-task-manager-alpha-nine.vercel.app/',
-        description: 'Real-time collaborative workspace with Kanban boards, chat, and automated sprint metrics.',
-        techStack: ['React', 'Firebase', 'JavaScript', 'Tailwind'],
-    },
-];
 const pictures = (projects) => projects.flatMap((project) => [project.front, project.detail || project.front]);
 
 useTexture.preload(Object.values(EVENING));
-useLoader.preload(THREE.ImageLoader, pictures(FALLBACK_PROJECTS));
+useLoader.preload(THREE.ImageLoader, pictures(GALLERY_PROJECTS));
 
 const PAPER_SOUND = { volume: 0.6, distance: 2, rolloff: 2 };
 const FRAMES_TO_WAIT = 5;
@@ -78,7 +38,7 @@ const GalleryRoom = ({ showRoom, onReady, isExiting, isWarmup }) => {
     const scroll = useRef(0);
     const target = useRef({ value: 0, idle: 0 });
 
-    const projects = useGalleryProjects() || FALLBACK_PROJECTS;
+    const projects = useGalleryProjects() || GALLERY_PROJECTS;
     const images = useLoader(THREE.ImageLoader, pictures(projects));
     const art = useMemo(() => projects.map((project, i) => scrollArt(project, images[i * 2], images[i * 2 + 1])), [projects, images]);
     // upload the painted scrolls behind the preloader, not while the door swings open

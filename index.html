@@ -3,13 +3,24 @@
 
 <head>
   <meta charset="UTF-8" />
-  <!-- The garden's first view as a picture, on screen at once; App.jsx fades it out when the real one is drawn -->
-  <link rel="preload" as="image" href="/images/garden-still.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high" />
-  <link rel="preload" as="image" href="/images/garden-still-tall.webp" media="(max-aspect-ratio: 9999/10000)" fetchpriority="high" />
+  <!-- The garden's first view as a picture, on screen at once; App.jsx fades it out when the real one is drawn.
+       Garden and picture follow the visitor's clock (src/utils/daytime.js); ?time=morning|day|evening|night shows another hour. -->
+  <script>
+    (function () {
+      var asked = new URLSearchParams(location.search).get('time'), hour = new Date().getHours();
+      var time = /^(morning|day|evening|night)$/.test(asked) ? asked : hour < 5 || hour >= 19 ? 'night' : hour < 10 ? 'morning' : hour < 16 ? 'day' : 'evening';
+      var picture = '/images/garden-still' + (innerWidth < innerHeight ? '-tall' : '') + (time === 'day' ? '' : '-' + time) + '.webp';
+      var root = document.documentElement, link = document.createElement('link');
+      root.dataset.daytime = time;
+      root.style.setProperty('--garden-still', 'url("' + picture + '")');
+      link.rel = 'preload'; link.as = 'image'; link.href = picture; link.fetchPriority = 'high';
+      document.head.appendChild(link);
+    })();
+  </script>
   <style>
     #garden-still {
       position: fixed; inset: 0; z-index: 9999; pointer-events: none;
-      background: #9cc9ee url('/images/garden-still.webp') center / cover no-repeat;
+      background: #9cc9ee var(--garden-still, url('/images/garden-still.webp')) center / cover no-repeat;
       transition: opacity .8s ease-in-out; will-change: opacity;
     }
     #garden-still.leaving { opacity: 0; }
@@ -18,34 +29,40 @@
       border-radius: 3px; background: rgb(255 255 255 / .38); box-shadow: 0 1px 10px rgb(60 20 40 / .35);
     }
     #garden-still::after { background: #fff; box-shadow: none; transform: scaleX(var(--ready, .06)); transform-origin: left; transition: transform 1.1s cubic-bezier(.2, .7, .2, 1); }
-    @media (max-aspect-ratio: 9999/10000) { #garden-still { background-image: url('/images/garden-still-tall.webp'); } }
+    [data-daytime='night'] #garden-still { background-color: #0b1530; }
   </style>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
   <!-- Primary SEO Meta Tags -->
-  <title>Vishvajeet Tiwari — Developer, Creator & Digital Builder</title>
+  <title>Vishvajeet Tiwari — ServiceNow &amp; AI Engineer</title>
   <meta name="description"
-    content="Portfolio of Vishvajeet Tiwari, a developer and digital creator building modern websites, digital products and interactive web experiences." />
+    content="Portfolio of Vishvajeet Tiwari, ServiceNow &amp; AI Engineer: AI agents, RAG systems and modern web apps, shown in an interactive 3D Japanese garden." />
   <meta name="keywords"
-    content="Vishvajeet Tiwari, developer, creator, digital builder, WordPress, React, frontend development, SEO website, performance optimization, digital products" />
+    content="Vishvajeet Tiwari, Vishvajeet Kumar, ServiceNow, AI engineer, generative AI, RAG, LLM, React, frontend development, SEO website, performance optimization, digital products" />
   <meta name="author" content="Vishvajeet Tiwari" />
   <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://portfolio-umber-three-67.vercel.app/" />
 
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Vishvajeet Tiwari — Developer, Creator & Digital Builder" />
+  <meta property="og:title" content="Vishvajeet Tiwari — ServiceNow &amp; AI Engineer" />
   <meta property="og:description"
-    content="Portfolio of Vishvajeet Tiwari, a developer and digital creator building modern websites, digital products and interactive web experiences." />
+    content="Portfolio of Vishvajeet Tiwari, ServiceNow &amp; AI Engineer: AI agents, RAG systems and modern web apps, shown in an interactive 3D Japanese garden." />
   <meta property="og:site_name" content="Vishvajeet Tiwari Portfolio" />
-  <meta property="og:image"
-    content="https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=800&q=80" />
+  <meta property="og:url" content="https://portfolio-umber-three-67.vercel.app/" />
+  <meta property="og:image" content="https://portfolio-umber-three-67.vercel.app/share-garden.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Vishvajeet Tiwari, ServiceNow &amp; AI Engineer: a red torii gate over a lake with cherry trees at sunset" />
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Vishvajeet Tiwari — Developer, Creator & Digital Builder" />
+  <meta name="twitter:image" content="https://portfolio-umber-three-67.vercel.app/share-garden.jpg" />
+  <meta name="twitter:title" content="Vishvajeet Tiwari — ServiceNow &amp; AI Engineer" />
   <meta name="twitter:description"
-    content="Portfolio of Vishvajeet Tiwari, a developer and digital creator building modern websites, digital products and interactive web experiences." />
+    content="Portfolio of Vishvajeet Tiwari, ServiceNow &amp; AI Engineer: AI agents, RAG systems and modern web apps, shown in an interactive 3D Japanese garden." />
 
   <!-- Preconnect for Google Fonts performance -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -58,19 +75,20 @@
         "@graph": [
           {
             "@type": "Person",
-            "@id": "https://vishvajeet.com/#person",
+            "@id": "https://portfolio-umber-three-67.vercel.app/#person",
             "name": "Vishvajeet Tiwari",
-            "jobTitle": "Developer & Digital Creator",
-            "description": "Developer, Creator & Digital Builder specializing in WordPress, React, SEO, and Custom Web platforms.",
-            "url": "https://vishvajeet.com"
+            "jobTitle": "ServiceNow & AI Engineer",
+            "description": "ServiceNow & AI Engineer building AI agents, RAG systems and modern web apps.",
+            "url": "https://portfolio-umber-three-67.vercel.app",
+            "sameAs": ["https://www.linkedin.com/in/vishvajeet-kumar6213/", "https://github.com/vishu6213", "https://www.instagram.com/vi5hu"]
           },
           {
             "@type": "WebSite",
-            "@id": "https://vishvajeet.com/#website",
-            "url": "https://vishvajeet.com",
+            "@id": "https://portfolio-umber-three-67.vercel.app/#website",
+            "url": "https://portfolio-umber-three-67.vercel.app",
             "name": "Vishvajeet Tiwari Portfolio",
             "publisher": {
-              "@id": "https://vishvajeet.com/#person"
+              "@id": "https://portfolio-umber-three-67.vercel.app/#person"
             }
           }
         ]

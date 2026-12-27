@@ -1,0 +1,284 @@
+// Vishu's window: dark lacquer with one gold accent. Solid, because a see-through one would be blended with every frame of the corridor.
+$ground: #191013;
+$raised: #251a1d;
+$text: #f3eae0;
+$soft: #b9aaa0;
+$gold: #eebf74;
+$line: rgba(255, 230, 195, 0.13);
+$ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+.guide {
+    position: fixed;
+    right: max(20px, env(safe-area-inset-right));
+    bottom: max(18px, env(safe-area-inset-bottom));
+    z-index: 105;
+    padding: 0;                                 // index.css pads every section
+    display: flex;
+    flex-direction: column;
+    width: 376px;
+    height: min(600px, 100dvh - 84px);
+    overflow: hidden;
+    border-radius: 16px;
+    background: $ground;
+    box-shadow: 0 0 0 1px rgba(255, 226, 180, 0.2), 0 24px 60px rgba(10, 2, 4, 0.55);
+    color: $text;
+    font: 400 14.5px/1.55 'Inter', system-ui, sans-serif;
+    animation: guide-open 0.42s $ease;
+    transform-origin: calc(100% - 24px) 100%;
+    contain: layout paint;
+
+    p, h2 { margin: 0; color: inherit; font-size: inherit; line-height: inherit; }
+
+    button { cursor: pointer; text-align: left; }
+
+    button:focus-visible { outline: 2px solid $gold; outline-offset: 2px; }
+
+    svg {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    > header {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 4px;
+        padding: 12px 10px 12px 16px;
+        border-bottom: 1px solid $line;
+
+        img { width: 38px; height: 38px; margin-right: 7px; border-radius: 50%; background: radial-gradient(circle at 50% 30%, #ffe3e8, #c97f92); }
+        div { flex: 1; min-width: 0; }
+        h2 { font: 600 15.5px/1.3 'Inter', system-ui, sans-serif; letter-spacing: 0; }
+        p { font-size: 12.5px; line-height: 1.35; color: $soft; }
+
+        button {
+            display: grid;
+            place-items: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 9px;
+            color: $soft;
+            transition: background 0.2s ease, color 0.2s ease;
+
+            &:hover { background: $raised; color: $text; }
+        }
+    }
+
+    form {
+        position: relative;
+        display: flex;
+        flex: none;
+        padding: 12px;
+        border-top: 1px solid $line;
+
+        input {
+            flex: 1;
+            min-width: 0;
+            height: 44px;
+            padding: 0 52px 0 15px;
+            border: 1px solid $line;
+            border-radius: 12px;
+            background: $raised;
+            color: $text;
+            font: inherit;
+            font-size: 16px;                    // smaller would make an iPhone zoom in
+            outline: none;
+            transition: border-color 0.2s ease;
+
+            &::placeholder { color: #a39389; }
+            &:focus { border-color: rgba(238, 191, 116, 0.75); }
+        }
+
+        > button {
+            position: absolute;
+            top: 17px;
+            right: 17px;
+            display: grid;
+            place-items: center;
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            background: $gold;
+            color: #2a1709;
+            transition: opacity 0.2s ease, transform 0.3s $ease;
+
+            &:disabled { opacity: 0.28; cursor: default; }
+            &:not(:disabled):active { transform: scale(0.93); }
+        }
+    }
+}
+
+.guide-talk {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 18px;
+    min-height: 0;
+    padding: 18px 16px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    user-select: text;
+
+    &::-webkit-scrollbar { width: 6px; }
+    &::-webkit-scrollbar-track { background: transparent; border: 0; }
+    &::-webkit-scrollbar-thumb { border: 0; border-radius: 3px; background: rgba(255, 230, 195, 0.2); }
+
+    > :first-child { margin-top: auto; }        // a short talk sits just above the input
+
+    .guide-mine {
+        align-self: flex-end;
+        max-width: 85%;
+        padding: 8px 14px;
+        border-radius: 14px 14px 4px 14px;
+        background: $gold;
+        color: #2a1709;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+        animation: guide-line 0.32s $ease;
+    }
+
+    .guide-says > p { text-wrap: pretty; }
+    .guide-says > p span { animation: guide-word 0.3s ease-out backwards; }
+}
+
+.guide-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+    animation: guide-line 0.4s 0.25s $ease backwards;
+
+    button {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 10px 0 13px;
+        border-radius: 9px;
+        background: $raised;
+        box-shadow: inset 0 0 0 1px $line;
+        color: $gold;
+        font-size: 13.5px;
+        font-weight: 500;
+        transition: background 0.2s ease;
+
+        &:hover { background: #35262a; }
+        svg { width: 15px; height: 15px; }
+    }
+}
+
+// what to ask next
+.guide-next {
+    margin-top: 16px;
+    border-top: 1px solid $line;
+
+    button {
+        display: block;
+        width: 100%;
+        padding: 10px 2px;
+        border-bottom: 1px solid $line;
+        color: #d9cabd;
+        font-size: 14px;
+        line-height: 1.4;
+        transition: color 0.2s ease, padding 0.3s $ease;
+        animation: guide-line 0.4s $ease backwards;
+
+        &:last-child { border-bottom: 0; padding-bottom: 0; }
+        &:hover { padding-left: 8px; color: $gold; }
+    }
+}
+
+.guide-card {
+    margin: 12px 0 0;
+    overflow: hidden;
+    border-radius: 11px;
+    background: $raised;
+    animation: guide-line 0.45s 0.12s $ease backwards;
+
+    img { display: block; width: 100%; aspect-ratio: 16 / 8; object-fit: cover; object-position: top; }
+    figcaption { padding: 9px 13px 10px; font-size: 13px; line-height: 1.4; color: $soft; }
+    b { display: block; font-size: 14.5px; font-weight: 600; color: $text; }
+}
+
+.guide-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 10px;
+    margin-top: 12px;
+    animation: guide-line 0.45s 0.12s $ease backwards;
+
+    img { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 9px; object-fit: cover; object-position: top; box-shadow: 0 0 0 1px $line; transition: transform 0.35s $ease; }
+    b { display: block; margin-top: 6px; font-size: 13px; font-weight: 500; line-height: 1.3; }
+    button:hover img { transform: translateY(-2px); }
+    button:hover b { color: $gold; }
+}
+
+// questions that fit what is being typed
+.guide-matches {
+    position: absolute;
+    right: 12px;
+    bottom: calc(100% - 6px);
+    left: 12px;
+    margin: 0;
+    padding: 5px;
+    border-radius: 12px;
+    background: #2c1f23;
+    box-shadow: 0 0 0 1px rgba(255, 226, 180, 0.2), 0 -10px 30px rgba(10, 2, 4, 0.5);
+    list-style: none;
+    animation: guide-line 0.22s $ease;
+
+    button {
+        display: block;
+        width: 100%;
+        padding: 8px 10px;
+        border-radius: 8px;
+        color: #e3d6ca;
+        font-size: 13.5px;
+        line-height: 1.4;
+
+        &:hover, &.marked { background: #3d2c30; color: $gold; }
+    }
+}
+
+.guide-dots {
+    display: flex;
+    gap: 5px;
+    padding: 6px 0;
+    animation: guide-line 0.25s $ease;
+
+    i {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: $gold;
+        animation: guide-dot 0.9s ease-in-out infinite;
+
+        &:nth-child(2) { animation-delay: 0.14s; }
+        &:nth-child(3) { animation-delay: 0.28s; }
+    }
+}
+
+@keyframes guide-open { from { opacity: 0; transform: translateY(14px) scale(0.96); } }
+@keyframes guide-line { from { opacity: 0; transform: translateY(8px); } }
+@keyframes guide-word { from { opacity: 0; } }
+@keyframes guide-dot { 0%, 100% { opacity: 0.35; } 40% { opacity: 1; transform: translateY(-3px); } }
+
+@media (max-width: 480px) {
+    .guide {
+        right: 8px;
+        left: 8px;
+        bottom: max(8px, env(safe-area-inset-bottom));
+        width: auto;
+        height: min(68dvh, 560px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .guide, .guide * { animation: none !important; transition: none !important; }
+}

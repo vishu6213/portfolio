@@ -17,7 +17,7 @@ const { smoothstep, damp, clamp } = THREE.MathUtils;
 
 const KITES = [
     { list: 'sotd', title: 'Developer', subtitle: 'React & Frontends', ink: '#173a66', trim: '#1d4e89', tail: ['#1d4e89', '#7ec4ee'], picture: SAKURA.mural, crop: [0.035, 0.0, 0.575], home: [-8.6, -0.3, 1.5], out: [-13, 1.5] },
-    { list: 'other', title: 'AI Engineer', subtitle: 'ML & DL', ink: '#5a1f16', trim: '#8f2a1c', tail: ['#a5301f', '#f2b33d'], picture: SAKURA.muralDragon, crop: [0.4, 0.1, 0.565], home: [0, 1.5, -1.5], out: [2.5, 13] },
+    { list: 'other', title: 'AI Engineer', subtitle: 'ServiceNow, ML & DL', ink: '#5a1f16', trim: '#8f2a1c', tail: ['#a5301f', '#f2b33d'], picture: SAKURA.muralDragon, crop: [0.4, 0.1, 0.565], home: [0, 1.5, -1.5], out: [2.5, 13] },
     { list: 'sotm', title: 'All Rounder', subtitle: 'AdSense & Growth', ink: '#0d4f4c', trim: '#0f726c', tail: ['#0f8a82', '#ff8a6b'], picture: SAKURA.muralWhale, crop: [0.39, 0.03, 0.57], home: [8.6, -0.3, 1.5], out: [13, 1.5] },
 ];
 export const KITE_PICTURES = KITES.map((kite) => kite.picture);

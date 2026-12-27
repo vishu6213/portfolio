@@ -1,0 +1,73 @@
+// A round portrait. Its name slides out for a moment on arrival, and again under the pointer.
+.guide-button {
+    position: fixed;
+    right: max(22px, env(safe-area-inset-right));
+    bottom: max(20px, env(safe-area-inset-bottom));
+    z-index: 105;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    cursor: pointer;
+    animation: guide-in 0.7s 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+
+    // the ring: a light that travels round it
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: conic-gradient(#8a5a2c, #ffe2a6 22%, #b57a3a 45%, #8a5a2c 70%, #f4c777 88%, #8a5a2c);
+        box-shadow: 0 4px 14px rgba(16, 5, 5, 0.42);
+        animation: guide-ring 7s linear infinite;
+    }
+
+    img {
+        position: absolute;
+        inset: 2.5px;
+        width: 43px;
+        height: 43px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 50% 30%, #ffe3e8, #c97f92);
+        transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    span {
+        position: absolute;
+        top: 50%;
+        right: 56px;
+        padding: 7px 12px;
+        border-radius: 9px;
+        background: #1d1215;
+        color: #f7ead7;
+        font: 500 13px/1.2 'Inter', system-ui, sans-serif;
+        white-space: nowrap;
+        opacity: 0;
+        transform: translate(8px, -50%);
+        transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        animation: guide-name 5.5s 1.4s ease both;
+        pointer-events: none;
+    }
+
+    &:hover span,
+    &:focus-visible span { opacity: 1; transform: translate(0, -50%); animation: none; }
+    &:hover img { transform: scale(1.05); }
+    &:active img { transform: scale(0.96); }
+    &:focus-visible { outline: 2px solid #ffe2a6; outline-offset: 3px; }
+
+    @media (max-width: 480px) {
+        right: 14px;
+        bottom: max(14px, env(safe-area-inset-bottom));
+    }
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+
+        &::before, span { animation: none; }
+    }
+}
+
+@keyframes guide-in { from { opacity: 0; transform: translateY(20px) scale(0.8); } }
+@keyframes guide-ring { to { transform: rotate(1turn); } }
+@keyframes guide-name {
+    0%, 100% { opacity: 0; transform: translate(8px, -50%); }
+    9%, 90% { opacity: 1; transform: translate(0, -50%); }
+}

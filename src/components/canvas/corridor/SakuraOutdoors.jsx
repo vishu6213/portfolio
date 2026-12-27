@@ -5,6 +5,7 @@ import { REAL, ENTRANCE_HIDE_Z, DOORWAY_REF, corridorState } from './sakuraTheme
 import { useSakuraTextures } from './useSakuraTextures';
 import { breeze, gustGlsl } from './breeze';
 import GardenLife from './GardenLife';
+import { IS_NIGHT, WINDOWS, vec3 } from './corridorLooks';
 
 const PLANE_X = -4.5; // just behind the balcony railing
 const Z_FROM = 26;
@@ -106,6 +107,13 @@ void main() {
     color = 1.0 - pow(1.0 - min(color, vec3(1.0)), vec3(1.16));
     color = mix(color, vec3(1.0, 0.94, 0.85), 0.03 + 0.13 * smoothstep(0.7, 0.0, az));
 
+    color = color * ${vec3(WINDOWS.outside)} + ${vec3(WINDOWS.added)};
+    ${IS_NIGHT ? /* glsl */`
+    // stars above the mountains, moonlight on the lake, and paper lanterns glowing on the far shore
+    float open = (1.0 - row.a) * smoothstep(8.0, 15.0, el);
+    vec2 q = vec2(az * 60.0, el * 1.1), cell = floor(q), o = fract(q) - 0.5 - (vec2(hash(cell + 1.3), hash(cell + 9.1)) - 0.5) * 0.7;
+    color += vec3(0.80, 0.88, 1.0) * smoothstep(0.13, 0.0, length(o * vec2(1.0, 0.95))) * step(0.78, hash(cell)) * open * (0.6 + 0.4 * sin(uTime * 1.3 + hash(cell + 4.0) * 50.0));
+    color += vec3(0.20, 0.27, 0.46) * exp(-pow((az - 0.62) * 2.6, 2.0)) * smoothstep(-0.9, -2.2, el) * (1.0 - row.a) * (0.25 + 0.75 * noise(vec2(az * 60.0, el * 9.0 - uTime * 0.7)));` : ''}
     gl_FragColor = vec4(color, 1.0);
     #include <colorspace_fragment>
 }`;

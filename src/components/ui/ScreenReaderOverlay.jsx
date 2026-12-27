@@ -1,6 +1,8 @@
 import { useScene } from '../../context/SceneContext';
+import { EXPERIENCE } from '../../data/profile';
 import { SKILLS } from '../canvas/rooms/About/story/skills';
 import { useGalleryProjects, useStudioContent, useAwards } from '../../hooks/useSanityData';
+import { NAME, ROLE } from '../../data/profile';
 import '../../styles/ScreenReaderOverlay.scss';
 
 /**
@@ -27,7 +29,7 @@ const ScreenReaderOverlay = () => {
 
             {/* Main accessible navigation */}
             <nav id="sr-main-nav" className="sr-only" aria-label="Portfolio rooms">
-                <h1>Vishvajeet Tiwari — Developer, Creator & Digital Builder</h1>
+                <h1>{NAME} — {ROLE}</h1>
                 <h2>Portfolio Navigation</h2>
 
                 {!hasEntered && (
@@ -99,14 +101,12 @@ const ScreenReaderOverlay = () => {
                                 <section>
                                     <h4>My Journey</h4>
                                     <ul>
-                                        <li>Web Designer, 2025 to now</li>
-                                        <li>AI Engineer, 2022 to now</li>
-                                        <li>ServiceNow AI Engineer</li>
+                                        {EXPERIENCE.flatMap(({ jobs }) => jobs).map(({ role, at, period }) => <li key={role}>{role}, {at}, {period}</li>)}
                                     </ul>
                                 </section>
                                 <section>
                                     <h4>My Skills</h4>
-                                    <p>{SKILLS.map(({ name }) => name).join(', ')}</p>
+                                    <p>ServiceNow, {SKILLS.map(({ name }) => name).join(', ')}</p>
                                 </section>
                             </div>
                         )}
@@ -131,7 +131,7 @@ const ScreenReaderOverlay = () => {
                         {currentRoom === 'contact' && (
                             <div aria-label="Contact room content">
                                 <h3>Contact Me</h3>
-                                <p>Find my social media links displayed as floating barrels. Click to visit my profiles on LinkedIn, GitHub, and other platforms.</p>
+                                <p>Find my social media links displayed as lantern boats: LinkedIn, GitHub, email, Telegram and Instagram.</p>
                             </div>
                         )}
                         {currentRoom === 'studio' && (

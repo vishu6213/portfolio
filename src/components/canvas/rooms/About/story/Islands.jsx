@@ -12,15 +12,15 @@ const { smoothstep, clamp, lerp } = THREE.MathUtils;
 const GRASS = ['#2f6b2c', '#5f9a35', '#a9cf5a'];
 const ISLANDS = [
     {
-        word: 'WEB DESIGNER', sign: '2025 – Now', seed: 3, radius: 4.9, home: [-11, -1.8, 2], phone: [-5, 3], out: -13, turn: 0.2, fall: 1,
+        word: 'WEB DESIGNER', sign: '2024 – Now', seed: 3, radius: 4.9, home: [-11, -1.8, 2], phone: [-5, 3], out: -13, turn: 0.2, fall: 1,
         letters: ['#e8406a', '#b81f48', '#fff6ea'], grass: GRASS, leaf: ['#d0587f', '#ff9dbd', '#ffe3ec'], tree: { x: -0.42, z: -0.3, size: 2.3, lean: 1 },
     },
     {
-        word: 'AI ENGINEER', sign: '2022 – Now', seed: 11, radius: 5.3, home: [0, 1.7, -5], phone: [0, 12], out: 0, turn: 0, fall: -1,
+        word: 'AI ENGINEER', sign: '2024 – Now', seed: 11, radius: 5.3, home: [0, 1.7, -5], phone: [0, 12], out: 0, turn: 0, fall: -1,
         letters: ['#4a63ea', '#2b3cb0', '#fff6ea'], grass: ['#28623a', '#4d9348', '#9cc862'], leaf: ['#23603a', '#4f9a45', '#b4d868'], tree: { x: 0.44, z: -0.32, size: 2.5, lean: -1 },
     },
     {
-        word: 'SERVICENOW', sign: 'AI Engineer', seed: 23, radius: 4.9, home: [11, -1.4, 1.5], phone: [5, -6], out: 13, turn: -0.2, fall: 1,
+        word: 'SERVICENOW', sign: '2026 – Now', seed: 23, radius: 4.9, home: [11, -1.4, 1.5], phone: [5, -6], out: 13, turn: -0.2, fall: 1,
         letters: ['#0fa287', '#0a7264', '#fff6ea'], grass: GRASS, leaf: ['#b8421a', '#f08a2c', '#ffd27a'], tree: { x: 0.4, z: -0.34, size: 2.3, lean: -1 },
     },
 ];

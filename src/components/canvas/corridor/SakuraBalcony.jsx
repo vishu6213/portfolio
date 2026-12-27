@@ -8,6 +8,7 @@ import { breeze, gustGlsl } from './breeze';
 import { Curtains } from './Curtains';
 import { ShadedBox } from './timber';
 import { joined, shadedBox } from './timberShapes';
+import { WINDOWS, vec3 } from './corridorLooks';
 
 const CEILING_Y = 1.75;
 const LINTEL_Y = 1.1;
@@ -45,7 +46,7 @@ const useScreenMaterial = (map, branch) => {
                 float shadow = texture2D(uBranch, sUv, 3.6).a;
                 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.74, 0.60, 0.56), shadow * paper * 0.60);
                 // daylight stands behind the paper: strongest in the middle, fading towards the floor
-                diffuseColor.rgb *= mix(1.0, 0.86 + 0.20 * smoothstep(0.05, 0.75, vMapUv.y), paper);`
+                diffuseColor.rgb *= mix(vec3(1.0), (0.86 + 0.20 * smoothstep(0.05, 0.75, vMapUv.y)) * ${vec3(WINDOWS.paper)}, paper);`
             );
         };
         return m;
@@ -78,7 +79,7 @@ const createBranchMaterial = (map) => {
 
 /* Sunbeams through the openings: each brightens and fades in its own time. */
 const createShaftMaterial = (map) => {
-    const m = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: 0.3, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false });
+    const m = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, color: WINDOWS.beam[0], opacity: WINDOWS.beam[1], blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false });
     m.onBeforeCompile = (shader) => {
         shader.uniforms.uTime = breeze.uTime;
         shader.vertexShader = `uniform float uTime;\nvarying float vBeam;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -359,7 +360,7 @@ export const SunlitFloor = ({ zStart, zEnd, spans }) => {
                 float feet = min(length((away - vec2(-0.29, 0.03)) * vec2(1.0, 1.5)), length((away - vec2(0.12, 0.03)) * vec2(1.0, 1.5)));
                 float contact = exp(-feet * feet * 26.0) * uHero.z;
 
-                vec3 color = wood * mix(vec3(0.64, 0.57, 0.58), vec3(2.05, 1.72, 1.34), light);
+                vec3 color = wood * mix(vec3(0.64, 0.57, 0.58), ${vec3(WINDOWS.sun)}, light);
                 color *= (1.0 - contact * 0.72) * (1.0 - person * uHero.z * 0.16);
 
                 // varnish: every board lies a hair differently and mirrors the balcony and the gold wall
@@ -375,7 +376,7 @@ export const SunlitFloor = ({ zStart, zEnd, spans }) => {
                     float d = (vWorld.x + 3.5) / -r.x;
                     float hy = -1.75 + r.y * d;
                     vec2 w = balcony(hy, vWorld.z + r.z * d, clamp(4.3 + d * 0.25, 4.3, 6.5));
-                    vec3 garden = mix(vec3(0.93, 0.70, 0.72), vec3(0.95, 0.98, 1.0), smoothstep(-0.8, 0.4, hy));
+                    vec3 garden = mix(vec3(0.93, 0.70, 0.72), vec3(0.95, 0.98, 1.0), smoothstep(-0.8, 0.4, hy)) * ${vec3(WINDOWS.outside)};
                     // a mirror in wood is never sharp: the edge towards the dark ceiling melts away
                     vec3 roof = vec3(0.17, 0.09, 0.055);
                     float haze = 0.22 + d * 0.10;

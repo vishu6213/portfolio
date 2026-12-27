@@ -216,6 +216,7 @@ const SPRINGS = {
     uHair: { hz: 2.3, damping: 0.28, pull: -0.75, wind: 0.005, max: 0.026 },
 };
 const STEP = 1 / 120;
+const TALKS_WITHIN = 14;                       // m between the visitor and the character
 
 /** The painted character: breathes, blinks, watches the pointer; its arm, sword, clothes and hair have weight. */
 const Avatar = ({ position = [0, 0, -1.5] }) => {
@@ -317,6 +318,20 @@ const Avatar = ({ position = [0, 0, -1.5] }) => {
 
     return (
         <group ref={groupRef} position={position}>
+            {/* a click on the character starts a talk with the guide (guide/GuideCorner.jsx) */}
+            <mesh
+                visible={false}
+                position={[0.05, FLOOR_Y + HEIGHT / 2, 0]}
+                onPointerOver={(event) => { if (event.distance < TALKS_WITHIN) document.body.style.cursor = 'pointer'; }}
+                onPointerOut={() => { document.body.style.cursor = 'auto'; }}
+                onClick={(event) => {
+                    if (event.distance > TALKS_WITHIN || event.delta > 8) return;
+                    event.stopPropagation();
+                    window.dispatchEvent(new Event('guide-open'));
+                }}
+            >
+                <planeGeometry args={[0.8, HEIGHT]} />
+            </mesh>
             {parts.map((part, i) => (
                 <group key={part.name} position={[0, FLOOR_Y - FOOT * HEIGHT + HEIGHT / 2, 0]}>
                     <mesh renderOrder={-0.9 + i * 0.1} geometry={part.geometry} material={part.mirror} frustumCulled={false} />

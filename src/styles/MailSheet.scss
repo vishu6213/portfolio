@@ -1,0 +1,45 @@
+.mail-sheet {
+    width: min(480px, calc(100vw - 28px));
+    max-height: calc(100dvh - 28px);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid rgba(255, 207, 143, 0.28);
+    border-radius: 24px;
+    background: #1d0c18;
+    color: #fff1dc;
+    font: 400 15px/1.5 'Inter', system-ui, sans-serif;
+    box-shadow: 0 30px 80px rgba(10, 2, 8, 0.6);
+
+    &[open] { animation: mail-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+    &::backdrop { background: rgba(16, 5, 12, 0.66); }
+
+    form { display: grid; gap: 14px; padding: 24px; }
+    header { display: flex; align-items: center; justify-content: space-between; }
+    h2 { margin: 0; font: 700 25px/1.2 Georgia, 'Times New Roman', serif; color: #ffcf8f; }
+    p { margin: 0; }
+    button, a { cursor: pointer; font: 600 15px/1 'Inter', system-ui, sans-serif; color: inherit; text-decoration: none; }
+    :focus-visible { outline: 2px solid #f0a35a; outline-offset: 2px; }
+
+    .mail-close { display: grid; place-items: center; width: 40px; height: 40px; margin: -6px -8px -6px 0; border: 0; border-radius: 50%; background: none; &:hover { background: rgba(255, 236, 214, 0.1); } }
+    svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+
+    .mail-to {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 8px 8px 16px; border-radius: 16px; background: rgba(255, 236, 214, 0.08);
+        b { font-size: 16px; user-select: all; }
+        button { min-width: 122px; padding: 12px 14px; border: 0; border-radius: 11px; background: #f3c27b; color: #2b1712; &:hover { background: #ffd79b; } }
+    }
+    label { display: grid; gap: 6px; font-weight: 500; color: rgba(255, 241, 220, 0.82); }
+    input, textarea {
+        width: 100%; padding: 11px 14px; border: 1px solid rgba(255, 226, 190, 0.24); border-radius: 12px; background: rgba(0, 0, 0, 0.25); color: #fff1dc; font: 400 16px/1.45 'Inter', system-ui, sans-serif; resize: vertical; user-select: text;
+        &::placeholder { color: rgba(255, 241, 220, 0.5); }
+    }
+    .mail-with { margin-bottom: -6px; color: rgba(255, 241, 220, 0.72); }
+    .mail-ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .mail-ways a, .main { display: grid; place-items: center; min-height: 46px; border: 1px solid rgba(255, 226, 190, 0.3); border-radius: 14px; background: none; transition: background 0.2s ease; &:hover { background: rgba(255, 236, 214, 0.12); } }
+    .main, .mail-ways a.main { border-color: transparent; background: #b8341c; color: #fff; &:hover { background: #d0431f; } }
+}
+
+@keyframes mail-rise { from { opacity: 0; transform: translateY(26px) scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { .mail-sheet[open] { animation: none; } }

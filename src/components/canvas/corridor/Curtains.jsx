@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ENTRANCE_HIDE_Z } from './sakuraTheme';
 import { breeze, gustGlsl } from './breeze';
+import { WINDOWS, vec3 } from './corridorLooks';
 
 const LENGTH = 2.60;
 const PLEATS = 7;
@@ -115,7 +116,7 @@ const fragmentShader = /* glsl */`
         float hem = smoothstep(0.050, 0.040, edge);
         alpha = mix(alpha, 1.0 - (1.0 - alpha) * 0.66, max(hem, smoothstep(0.96, 0.985, vUv.y)));
         color *= 1.0 - 0.05 * hem + weave * 0.08;
-        gl_FragColor = vec4(min(color, vec3(1.0)), clamp(alpha + weave * 0.08, 0.0, 0.96));
+        gl_FragColor = vec4(min(color, vec3(1.0)) * ${vec3(WINDOWS.paper)}, clamp(alpha + weave * 0.08, 0.0, 0.96));
         #include <colorspace_fragment>
     }`;
 

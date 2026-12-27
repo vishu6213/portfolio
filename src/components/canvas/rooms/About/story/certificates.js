@@ -1,3 +1,6 @@
+// The ServiceNow ones are on LinkedIn; their pictures are plain title cards, not the certificates themselves.
+const CREDENTIALS = 'https://www.linkedin.com/in/vishvajeet-kumar6213/details/certifications/';
+
 // Certificates behind each kite, used until the CMS sends its own list
 export const CERTIFICATES = {
     featured: {
@@ -55,17 +58,20 @@ export const CERTIFICATES = {
     other: {
         id: 'award-ai-engineer',
         layout: 'certificate_grid',
-        title: 'AI Engineer & Data Analytics Certifications',
+        title: 'ServiceNow, AI & Data Certifications',
         items: [
+            { label: 'ServiceNow - Certified Application Developer (CAD)', date: 'Aug 2026', image: '/textures/certificates/title_servicenow_cad.webp', url: CREDENTIALS },
+            { label: 'ServiceNow - Certified System Administrator (CSA)', date: 'Jul 2026', image: '/textures/certificates/title_servicenow_csa.webp', url: CREDENTIALS },
+            { label: 'ServiceNow - CIS-DF (CMDB and CSDM)', date: '', image: '/textures/certificates/title_servicenow_cisdf.webp', url: CREDENTIALS },
             {
                 label: 'Deloitte - Data Analytics Job Simulation',
-                date: 'June 2025',
+                date: 'Jun 2025',
                 image: '/textures/certificates/cert_ibm_cloud_solution.png',
                 url: '/textures/certificates/cert_ibm_cloud_solution.png'
             },
             {
                 label: 'IBM SkillsBuild - Journey to Cloud',
-                date: 'July 2025',
+                date: 'Jul 2025',
                 image: '/textures/certificates/cert_deloitte_data_analytics.png',
                 url: 'https://www.credly.com/badges/4c060896-ec12-4ae9-8983-59ed49c69caf'
             },

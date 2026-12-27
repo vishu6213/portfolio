@@ -8,13 +8,14 @@ import {
 } from './gardenModels';
 import { dressShrine, reached } from './shrineFront';
 import { createShow } from './gardenShow';
+import { IS_NIGHT, LOOK } from './gardenLooks';
 import { corridorState } from '../../corridor/sakuraTheme';
 import { compileFor } from '../../../../utils/gpu/prepare';
 import { asReflection, paintedIn, sibling, sleepUnseen } from '../../../../utils/gpu/economy';
 
 const smooth = THREE.MathUtils.smoothstep;
 const MIRROR = 1, SHADOW = 2, SHADOW_BLOSSOM = 3;              // render layers of the two extra passes
-const HORIZON = new THREE.Color(0.62, 0.78, 0.92);
+const HORIZON = new THREE.Color(...LOOK.horizon);
 const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 const PLATFORM = 3.5;                                           // how far the temple floor reaches out
 const BRIDGE = { from: 82, to: DOOR.z + PLATFORM }, PLANK = (BRIDGE.from - BRIDGE.to) / 145, RAIL = (BRIDGE.from - BRIDGE.to - 0.12) / 24;
@@ -511,13 +512,13 @@ export const createGarden = ({ textures, boulder, gl, lowTier }) => {
             if (dt > 0 && i >= 2 && risen[i] < 0.3 && rise >= 0.3) [-1, 1].forEach((s) => show.splash(s * 2.42, at, 0.55));
             risen[i] = rise;
             // the lanterns are still swinging when the gate has stopped, and light up as the visitor comes near
-            const settle = smooth(away, 6, 20), tie = WATER_Y - 6.4 * (1 - rise) + 3.54, lit01 = reached(away, 13.5 + rand(i, 61), 9);
+            const settle = smooth(away, 6, 20), tie = WATER_Y - 6.4 * (1 - rise) + 3.54, lit01 = IS_NIGHT ? 1 : reached(away, 13.5 + rand(i, 61), 9);
             [-1, 1].forEach((s, k) => hang(i * 2 + k, s * 1.62, tie, at, 0.78,
                 breeze * (0.7 + rand(i * 2 + k, 6)) + Math.sin(time * 3 + i) * 0.1 * settle, lit01));
         }
         [[-3.95, 1.52], [3.95, 1.52], [-6.7, 1.52], [6.7, 1.52]].forEach(([x, y], k) => hang(GATES.count * 2 + k, x, y, DOOR.z + 1.95, 1.2,
-            breeze * (0.5 + rand(k, 60) * 0.4), reached(z, k < 2 ? 45 : 42.5, k < 2 ? 42 : 39.5)));
-        [-2.75, 2.75].forEach((x, k) => show.halo(lanternCount + k, x, PATH_Y + 0.94, DOOR.z + 3.05, 1.5 * reached(z, 46, 43)));
+            breeze * (0.5 + rand(k, 60) * 0.4), IS_NIGHT ? 1 : reached(z, k < 2 ? 45 : 42.5, k < 2 ? 42 : 39.5)));
+        [-2.75, 2.75].forEach((x, k) => show.halo(lanternCount + k, x, PATH_Y + 0.94, DOOR.z + 3.05, 1.5 * (IS_NIGHT ? 1 : reached(z, 46, 43))));
 
         // the bridge lays itself in one long wave: the first planks turn over in the air and drop into place,
         // from the second gate on they sweep in from both sides, close enough to walk onto as they land

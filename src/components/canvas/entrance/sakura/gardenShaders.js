@@ -1,11 +1,13 @@
 import * as THREE from 'three';
+import { DAYTIME } from '../../../../utils/daytime';
+import { HAS_LAMPLIGHT, IS_NIGHT, LOOK, vec3 } from './gardenLooks';
 
 /** Layout of the garden, in world units. The corridor starts at z = 22, its floor at y = -1.75. */
 export const WATER_Y = -2.5;
 export const PATH_Y = -1.75;
 export const DOOR = { z: 26.1, halfW: 2.1, top: 1.75 };
 export const GATES = { first: 75, gap: 5.6, count: 8 };
-export const SUN_DIR = new THREE.Vector3(-0.8, 0.62, 0.5).normalize();      // the corridor's sun: high on the left
+export const SUN_DIR = new THREE.Vector3(...LOOK.sun).normalize();            // by day the corridor's sun: high on the left
 
 export const SPLASHES = 6;
 
@@ -86,15 +88,25 @@ export const AIR = /* glsl */`
     uniform float uTime;
     uniform vec3 uSun;
     ${SHADE}
-    const vec3 SUNLIGHT = vec3(2.55, 2.12, 1.6);
+    const vec3 SUNLIGHT = ${vec3(LOOK.sunlight)}, AMBIENT = ${vec3(LOOK.ambient)};
+    ${HAS_LAMPLIGHT ? /* glsl */`
+    uniform vec3 uEye;
+    /** The two lanterns of the nearest gate shine on what is around them; by dusk they light up as the visitor comes near. */
+    vec3 lamplight(vec3 world, vec3 n) {
+        float k = clamp(floor((${f(GATES.first)} - world.z) / ${f(GATES.gap)} + 0.5), 0.0, ${f(GATES.count - 1)}), at = ${f(GATES.first)} - k * ${f(GATES.gap)};
+        vec3 a = vec3(-1.62, 0.42, at) - world, b = vec3(1.62, 0.42, at) - world;
+        float ra = dot(a, a), rb = dot(b, b);
+        float light = (0.35 + 0.65 * max(dot(n, a) / sqrt(ra + 0.01), 0.0)) / (0.5 + ra) + (0.35 + 0.65 * max(dot(n, b) / sqrt(rb + 0.01), 0.0)) / (0.5 + rb);
+        return vec3(1.0, 0.56, 0.24) * light * ${f(LOOK.lamps)} * ${IS_NIGHT ? '1.0' : 'smoothstep(16.0, 9.0, uEye.z - at)'};
+    }` : 'vec3 lamplight(vec3 world, vec3 n) { return vec3(0.0); }'}
     vec3 film(vec3 c) { return c * (1.0 + c * 0.14) / (1.0 + c * 0.52); }
     vec3 air(vec3 col, vec3 world) {
         vec3 v = world - cameraPosition;
         float d = length(v);
         float toSun = max(dot(v / max(d, 0.001), normalize(vec3(uSun.x, 0.1, uSun.z))), 0.0);
-        vec3 haze = mix(vec3(0.60, 0.72, 0.88), vec3(1.0, 0.84, 0.70), 0.18 + 0.6 * toSun * toSun);
+        vec3 haze = mix(${vec3(LOOK.haze)}, ${vec3(LOOK.hazeSun)}, 0.18 + 0.6 * toSun * toSun);
         float low = exp(-max(world.y - ${f(WATER_Y)}, 0.0) * 0.45);
-        return mix(col, haze, (1.0 - exp(-max(d - 13.0, 0.0) * (0.0042 + 0.0062 * low))) * 0.85);
+        return mix(col, haze, (1.0 - exp(-max(d - 13.0, 0.0) * (0.0042 + ${f(0.0062 * LOOK.mist)} * low))) * 0.85);
     }
 `;
 
@@ -129,19 +141,45 @@ export const outdoors = (material, uniforms) => {
                 float light = facing > 0.0 ? facing * sunlit(vWorldAt, n3) : 0.0;
                 float gloss = pow(max(dot(n3, normalize(uSun + v3)), 0.0), mix(160.0, 12.0, roughnessFactor)) * mix(0.9, 0.05, roughnessFactor);
                 float wet = smoothstep(0.55, 0.0, vWorldAt.y - ${f(WATER_Y)});
-                outgoingLight += SUNLIGHT * light * (diffuseColor.rgb + gloss);
+                outgoingLight += SUNLIGHT * light * (diffuseColor.rgb + gloss) + lamplight(vWorldAt, n3) * diffuseColor.rgb;
                 // under the temple roof the light is the corridor's: warm, thrown back by wood and paper
                 float porch = smoothstep(${f(DOOR.z + 7)}, ${f(DOOR.z + 2.5)}, vWorldAt.z) * step(vWorldAt.y, 5.0);
                 outgoingLight = mix(outgoingLight, outgoingLight * vec3(1.0, 0.72, 0.5), porch * 0.8);
-                outgoingLight += diffuseColor.rgb * mix(mix(vec3(0.34, 0.27, 0.22), vec3(0.24, 0.24, 0.28), n3.y * 0.5 + 0.5), vec3(1.0, 0.74, 0.52), porch);          // bounce from wood, water and sky
+                outgoingLight += diffuseColor.rgb * mix(mix(vec3(0.34, 0.27, 0.22), vec3(0.24, 0.24, 0.28), n3.y * 0.5 + 0.5) * AMBIENT, vec3(1.0, 0.74, 0.52), porch);          // bounce from wood, water and sky
                 outgoingLight *= 1.0 - 0.4 * wet;
-                outgoingLight += diffuseColor.rgb * uGlow;
+                outgoingLight += diffuseColor.rgb * uGlow * ${f(LOOK.glow)};
                 outgoingLight = film(air(outgoingLight, vWorldAt));
                 #include <opaque_fragment>`);
     };
-    material.customProgramCacheKey = () => `garden${shifted ? '-shift' : ''}${head}${vertex}${fragment}`;
+    material.customProgramCacheKey = () => `garden-${DAYTIME}${shifted ? '-shift' : ''}${head}${vertex}${fragment}`;
     return material;
 };
+
+/** What stands in the sky besides clouds: the low sun of the evening, or the moon and the stars. */
+const LIGHTS_IN_THE_SKY = {
+    evening: /* glsl */`
+        col += vec3(1.0, 0.62, 0.28) * pow(toSun, 900.0) * 1.2;
+        col = mix(col, vec3(1.0, 0.90, 0.66), smoothstep(0.99925, 0.99945, toSun));`,
+    night: /* glsl */`
+        for (int layer = 0; layer < 2; layer++) {
+            float fine = layer == 0 ? 46.0 : 95.0;
+            vec2 q = vec2(az * fine, el * fine * 1.05), cell = floor(q);
+            float h = hash(cell + float(layer) * 31.7), size = mix(0.05, 0.13, hash(cell + 5.2));
+            vec2 o = fract(q) - 0.5 - (vec2(hash(cell + 1.3), hash(cell + 9.1)) - 0.5) * 0.7;
+            float star = smoothstep(size, 0.0, length(o)) * step(layer == 0 ? 0.80 : 0.72, h);
+            col += mix(vec3(0.70, 0.82, 1.0), vec3(1.0, 0.86, 0.70), hash(cell + 3.3)) * star * (0.62 + 0.38 * sin(uTime * (0.8 + h * 2.0) + h * 60.0)) * smoothstep(0.05, 0.30, el) * (layer == 0 ? 1.1 : 0.5);
+        }
+        // the milky way, a faint band across the sky
+        float band = exp(-pow((el - 0.55 - az * 0.42) * 3.4, 2.0));
+        col += vec3(0.050, 0.058, 0.110) * band * (0.35 + 1.1 * fbmSharp(vec2(az * 5.0, el * 6.0))) * smoothstep(0.08, 0.4, el);
+        // the moon: a bright disc with its grey seas
+        vec3 across = normalize(cross(uSun, vec3(0.0, 1.0, 0.0))), up = cross(across, uSun);
+        vec2 m = vec2(dot(dir, across), dot(dir, up)) / 0.062;
+        float r = length(m) + (1.0 - step(0.0, toSun)) * 9.0, disc = smoothstep(1.0, 0.95, r);
+        float seas = smoothstep(0.42, 0.66, fbmSharp(m * 1.3 + 4.7)) * 0.30 + (fbmSharp(m * 4.5) - 0.5) * 0.16;
+        col = mix(col, vec3(0.98, 0.96, 0.88) * (1.0 - seas) * (0.80 + 0.20 * sqrt(max(1.0 - r * r, 0.0))), disc);
+        col += vec3(0.42, 0.54, 0.86) * (exp(-max(r - 1.0, 0.0) * 1.1) * 0.20) * (1.0 - disc);`,
+}[DAYTIME] ?? '';
 
 /** The corridor's own painted sky, seen by view direction: same blues, clouds and pink hills, plus the snow peak. */
 const SKY = /* glsl */`
@@ -152,18 +190,20 @@ const SKY = /* glsl */`
         float v = (el - base) / (width * 0.39);
         vec4 c = textureGrad(uClouds, vec2(az / width + uTime * drift, clamp(v, 0.004, 0.996)), vec2(dFdx(az) / width, 0.0), vec2(0.0, dFdy(v)));
         c.a *= step(v, 0.996) * step(0.0, v);
+        c.rgb = c.rgb * ${vec3(LOOK.clouds)} + ${vec3(LOOK.cloudGlow)};
         return c;
     }
     vec3 sky(vec3 dir) {
         float flat2 = max(length(dir.xz), 0.05), el = dir.y / flat2, az = atan(-dir.x, -dir.z);
-        vec3 col = mix(vec3(0.62, 0.82, 0.97), vec3(0.17, 0.47, 0.88), smoothstep(0.0, 0.5, el));
-        col = mix(col, vec3(0.07, 0.29, 0.72), smoothstep(0.4, 1.4, el));
+        vec3 col = mix(${vec3(LOOK.sky[0])}, ${vec3(LOOK.sky[1])}, smoothstep(0.0, 0.5, el));
+        col = mix(col, ${vec3(LOOK.sky[2])}, smoothstep(0.4, 1.4, el));
         float toSun = max(dot(dir, uSun), 0.0);
-        col += vec3(1.0, 0.78, 0.5) * (pow(toSun, 6.0) * 0.18 + pow(toSun, 90.0) * 0.6);
+        col += ${vec3(LOOK.warmth)} * (pow(toSun, 6.0) * 0.18 + pow(toSun, 90.0) * ${IS_NIGHT ? '0.10' : '0.6'});
+        ${LIGHTS_IN_THE_SKY}
 
         // high thin cloud
         vec2 p = dir.xz / (max(dir.y, 0.0) + 0.22) * vec2(0.9, 1.7) + vec2(uTime * 0.005, 0.0);
-        if (el > 0.1) col = mix(col, vec3(0.98, 0.97, 0.98), smoothstep(0.5, 0.95, fbmSharp(p + fbmSharp(p * 1.5) * 0.8)) * 0.55 * smoothstep(0.1, 0.4, el));
+        if (el > 0.1) col = mix(col, ${vec3(LOOK.thin)}, smoothstep(0.5, 0.95, fbmSharp(p + fbmSharp(p * 1.5) * 0.8)) * 0.55 * smoothstep(0.1, 0.4, el));
 
         vec4 far = cloudRow(az + 1.9, el, 0.10, 0.5, 0.0009);
         far.a *= 0.7;
@@ -182,14 +222,15 @@ const SKY = /* glsl */`
             vec3 stone = mix(vec3(0.10, 0.21, 0.45), vec3(0.24, 0.38, 0.62), ridge);
             vec3 white = mix(vec3(0.62, 0.74, 0.93), vec3(1.0, 0.975, 0.95), lee);
             vec3 peak = mix(mix(stone * 0.92, stone * 1.12, lee), white, snow);
-            col = mix(col, mix(peak, vec3(0.70, 0.83, 0.96), smoothstep(0.24, 0.04, el) * 0.55), body);
+            col = mix(col, mix(peak * ${vec3(LOOK.peak ?? LOOK.hills)}, ${vec3(DAYTIME === 'day' ? [0.70, 0.83, 0.96] : LOOK.haze)}, smoothstep(0.24, 0.04, el) * 0.55), body);
         }
 
         float v = (el - 0.165) / 0.30 + 1.0;
         vec4 hills = textureGrad(uHills, vec2(az / 1.2 + 0.2, clamp(v, 0.004, 0.996)), vec2(dFdx(az) / 1.2, 0.0), vec2(0.0, dFdy(v)));
         hills.a *= step(v, 0.996);
+        hills.rgb *= ${vec3(LOOK.hills)};
         col = over(hills, col);
-        col = mix(col, vec3(1.0, 0.92, 0.88), 0.32 * smoothstep(0.16, -0.02, el));
+        col = mix(col, ${vec3(LOOK.rim)}, ${f(LOOK.rimShare)} * smoothstep(0.16, -0.02, el));
         return col;
     }
 `;
@@ -286,18 +327,18 @@ export const createWaterMaterial = (uniforms, mirror, matrix) => new THREE.Shade
             float fresnel = 0.10 + 0.86 * pow(1.0 - max(dot(v, n), 0.0), 3.2);
             float lit = sunlit(vWorldAt, vec3(0.0, 1.0, 0.0));
             float shore = smoothstep(3.2, 6.6, abs(p.x));
-            vec3 deep = mix(vec3(0.012, 0.135, 0.20), vec3(0.06, 0.30, 0.29), shore) * (0.55 + 0.55 * lit);
-            deep += vec3(0.03, 0.07, 0.06) * smoothstep(0.55, 0.85, noise(p * 1.6 + n.xz * 6.0 + uTime * 0.1)) * lit;
+            vec3 deep = mix(vec3(0.012, 0.135, 0.20), vec3(0.06, 0.30, 0.29), shore) * (0.55 + 0.55 * lit) * ${vec3(LOOK.water)};
+            deep += vec3(0.03, 0.07, 0.06) * ${vec3(LOOK.water)} * smoothstep(0.55, 0.85, noise(p * 1.6 + n.xz * 6.0 + uTime * 0.1)) * lit;
             vec3 col = mix(deep, seen, fresnel);
 
             // sparkle where a ripple tips toward the sun
             vec2 g = floor(p * 14.0);
             float twinkle = step(0.965, hash(g + floor(uTime * 5.0 + hash(g) * 9.0) * 0.13));
-            col += vec3(1.0, 0.94, 0.8) * twinkle * smoothstep(0.62, 0.9, h) * lit * smoothstep(34.0, 6.0, d) * 0.7;
-            col += vec3(1.0, 0.92, 0.78) * pow(max(dot(normalize(n * vec3(2.0, 1.0, 2.0)), normalize(v + uSun)), 0.0), 380.0) * 0.8 * lit;
+            col += ${vec3(DAYTIME === 'day' ? [1.0, 0.94, 0.8] : LOOK.sunlight.map((v) => v * 0.45))} * twinkle * smoothstep(0.62, 0.9, h) * lit * smoothstep(34.0, 6.0, d) * 0.7;
+            col += ${vec3(DAYTIME === 'day' ? [1.0, 0.92, 0.78] : LOOK.sunlight.map((v) => v * 0.45))} * pow(max(dot(normalize(n * vec3(2.0, 1.0, 2.0)), normalize(v + uSun)), 0.0), 380.0) * 0.8 * lit;
 
             vec4 raft = petals(p + n.xz * 0.35, d);
-            col = mix(col, film(raft.rgb * (0.42 + 0.75 * lit)), raft.a);
+            col = mix(col, film(raft.rgb * ${DAYTIME === 'day' ? '(0.42 + 0.75 * lit)' : '(AMBIENT * 0.5 + SUNLIGHT * 0.32 * lit + lamplight(vWorldAt, vec3(0.0, 1.0, 0.0)))'}), raft.a);
             gl_FragColor = vec4(air(col, vWorldAt), 1.0);
             ${COLOR_OUT}
         }
@@ -331,7 +372,7 @@ export const createBankMaterial = (uniforms) => new THREE.ShaderMaterial({
             petal = mix(petal, want * 0.45, smoothstep(10.0, 24.0, d)) * smoothstep(0.1, 0.35, up);
             col = mix(col, mix(vec3(0.80, 0.42, 0.53), vec3(0.95, 0.74, 0.79), hash(cell + 6.0)), petal * 0.9);
             float light = max(dot(n, uSun), 0.0) * sunlit(vWorldAt, vec3(0.0, 1.0, 0.0));
-            col *= SUNLIGHT * light + vec3(0.40, 0.48, 0.60);
+            col *= SUNLIGHT * light + vec3(0.40, 0.48, 0.60) * AMBIENT + lamplight(vWorldAt, n);
             col *= mix(0.55, 1.0, smoothstep(0.0, 0.22, up));
             gl_FragColor = vec4(film(air(col, vWorldAt)), 1.0);
             ${COLOR_OUT}
@@ -399,9 +440,9 @@ export const createBlossomMaterial = (uniforms, map, depthOnly) => new THREE.Sha
             float lit = sunlit(vWorldAt, uSun * 9.0 + n * 3.0, 11.0);                    // soft, or each card would draw its outline
             float wrap = max((dot(n, uSun) + 0.35) / 1.35, 0.0);
             float through = pow(max(dot(v, uSun), 0.0), 3.0) * 0.6;                       // petals glow against the sun
-            vec3 skylight = mix(vec3(0.66, 0.50, 0.62), vec3(0.86, 0.84, 0.98), n.y * 0.5 + 0.5) * mix(0.62, 1.0, vInner);
+            vec3 skylight = mix(vec3(0.66, 0.50, 0.62), vec3(0.86, 0.84, 0.98), n.y * 0.5 + 0.5) * mix(0.62, 1.0, vInner) * AMBIENT;
             vec3 skin = tex.rgb * mix(vec3(1.0, 0.86, 0.91), vec3(1.0, 0.98, 0.98), vSeed);
-            vec3 col = skin * (SUNLIGHT * (wrap * 0.78 + through) * (0.22 + 0.78 * lit) + skylight);
+            vec3 col = skin * (SUNLIGHT * (wrap * 0.78 + through) * (0.22 + 0.78 * lit) + skylight + lamplight(vWorldAt, n));
             gl_FragColor = vec4(film(air(col, vWorldAt)), 1.0);
             ${COLOR_OUT}
         }
@@ -431,7 +472,7 @@ export const createGrassMaterial = (uniforms) => new THREE.ShaderMaterial({
         ${AIR}
         void main() {
             vec3 col = mix(vec3(0.05, 0.13, 0.03), mix(vec3(0.27, 0.42, 0.09), vec3(0.42, 0.45, 0.14), vSeed), vUpTo);
-            col *= SUNLIGHT * 0.62 * sunlit(vWorldAt, vec3(0.0, 1.0, 0.0)) + vec3(0.38, 0.46, 0.52);
+            col *= SUNLIGHT * 0.62 * sunlit(vWorldAt, vec3(0.0, 1.0, 0.0)) + vec3(0.38, 0.46, 0.52) * AMBIENT + lamplight(vWorldAt, vec3(0.0, 1.0, 0.0));
             gl_FragColor = vec4(film(air(col, vWorldAt)), 1.0);
             ${COLOR_OUT}
         }
@@ -474,7 +515,7 @@ export const createPetalMaterial = (uniforms) => new THREE.ShaderMaterial({
             float edge = length(p * vec2(1.35 - 0.3 * p.y, 1.0)) + 0.22 * smoothstep(0.24, 0.0, abs(p.x)) * smoothstep(0.55, 1.0, p.y);
             if (edge > 0.93 || vWorldAt.y < ${f(WATER_Y)}) discard;
             vec3 skin = mix(vec3(0.82, 0.32, 0.45), vec3(0.98, 0.76, 0.82), smoothstep(-1.0, 0.6, p.y));
-            vec3 col = skin * (SUNLIGHT * (0.18 + 0.55 * abs(dot(normalize(vN), uSun))) + vec3(0.42, 0.42, 0.52));
+            vec3 col = skin * (SUNLIGHT * (0.18 + 0.55 * abs(dot(normalize(vN), uSun))) + vec3(0.42, 0.42, 0.52) * AMBIENT + lamplight(vWorldAt, normalize(vN)));
             gl_FragColor = vec4(film(air(col, vWorldAt)), 1.0);
             ${COLOR_OUT}
         }
@@ -507,7 +548,7 @@ export const createCraneMaterial = (uniforms, map) => new THREE.ShaderMaterial({
         void main() {
             vec4 tex = texture2D(uMap, vUv);
             if (tex.a < 0.08) discard;
-            gl_FragColor = vec4(air(tex.rgb, vWorldAt), tex.a);
+            gl_FragColor = vec4(air(tex.rgb${DAYTIME === 'day' ? '' : ' * (AMBIENT * 0.8 + SUNLIGHT * 0.12)'}, vWorldAt), tex.a);
             ${COLOR_OUT}
         }
     `,

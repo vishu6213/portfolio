@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WATER_Y, SPLASHES, NOISE, AIR, COLOR_OUT } from './gardenShaders';
 import { merge, rand } from './gardenModels';
+import { IS_NIGHT, LOOK } from './gardenLooks';
 
 const f = (n) => n.toFixed(3);
 const instanced = (geometry, attributes) => {
@@ -106,9 +107,9 @@ const createKoiMaterial = (uniforms) => new THREE.ShaderMaterial({
             } else col = vec3(0.015);
             float facing = max(dot(n, uSun), 0.0), lit = sunlit(vWorldAt, n);
             float shine = pow(max(dot(n, normalize(uSun + v)), 0.0), 70.0) * 1.1 + pow(1.0 - max(dot(n, v), 0.0), 4.0) * 0.45;
-            vec3 light = SUNLIGHT * facing * lit + mix(vec3(0.36, 0.36, 0.38), vec3(0.56, 0.62, 0.74), n.y * 0.5 + 0.5);
+            vec3 light = SUNLIGHT * facing * lit + mix(vec3(0.36, 0.36, 0.38), vec3(0.56, 0.62, 0.74), n.y * 0.5 + 0.5) * AMBIENT + lamplight(vWorldAt, n);
             if (vPart > 0.5 && vPart < 1.5) light += SUNLIGHT * 0.3 * lit;                 // sun through the fins
-            col = col * light + vec3(0.95, 0.97, 1.0) * shine * gloss * (0.35 + 0.65 * lit);
+            col = col * light + vec3(0.95, 0.97, 1.0) * AMBIENT * shine * gloss * (0.35 + 0.65 * lit);
             gl_FragColor = vec4(film(air(col, vWorldAt)), 1.0);
             ${COLOR_OUT}
         }
@@ -179,7 +180,7 @@ const createLotusMaterial = (uniforms) => new THREE.ShaderMaterial({
             if (vHead > 0.5) col = vec3(0.86, 0.68, 0.16);
             float lit = sunlit(vWorldAt, vec3(0.0, 1.0, 0.0));
             float through = 0.35 + 0.65 * abs(dot(n, uSun));
-            col *= SUNLIGHT * 0.72 * through * lit + vec3(0.52, 0.50, 0.58);
+            col *= SUNLIGHT * 0.72 * through * lit + vec3(0.52, 0.50, 0.58) * AMBIENT + lamplight(vWorldAt, n);
             gl_FragColor = vec4(film(air(col, vWorldAt)), 1.0);
             ${COLOR_OUT}
         }
@@ -234,7 +235,7 @@ const createSprayMaterial = (uniforms) => new THREE.ShaderMaterial({
             if (r > 1.0 || vFade <= 0.0) discard;
             float rim = smoothstep(0.35, 1.0, r), glint = smoothstep(0.4, 0.0, length(vUv - vec2(-0.3, 0.35)));
             vec3 col = mix(vec3(0.62, 0.80, 0.90), vec3(0.96, 0.98, 1.0), max(rim * 0.8, glint));
-            gl_FragColor = vec4(film(air(col * 1.25, vWorldAt)), (0.35 + 0.5 * rim + 0.6 * glint) * smoothstep(1.0, 0.86, r) * vFade);
+            gl_FragColor = vec4(film(air(col * 1.25 * AMBIENT, vWorldAt)), (0.35 + 0.5 * rim + 0.6 * glint) * smoothstep(1.0, 0.86, r) * vFade);
             ${COLOR_OUT}
         }
     `,
@@ -257,7 +258,35 @@ const createHaloMaterial = (uniforms, map) => new THREE.ShaderMaterial({
     fragmentShader: /* glsl */`
         uniform sampler2D uMap;
         varying vec2 vUv; varying float vPulse;
-        void main() { float a = texture2D(uMap, vUv).a; gl_FragColor = vec4(vec3(1.0, 0.66, 0.32) * a * 0.15 * vPulse, 1.0); ${COLOR_OUT} }
+        void main() { float a = texture2D(uMap, vUv).a; gl_FragColor = vec4(vec3(1.0, 0.66, 0.32) * a * ${f(0.15 * LOOK.halo)} * vPulse, 1.0); ${COLOR_OUT} }
+    `,
+});
+
+/** Fireflies of a summer night: each wanders round its own spot above the grass and the water, glowing in slow pulses. */
+const createFireflyMaterial = (uniforms) => new THREE.ShaderMaterial({
+    uniforms, toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */`
+        attribute vec4 place;                                        // its spot, seed
+        uniform float uTime;
+        varying vec2 vUv; varying float vGlow;
+        void main() {
+            float s = place.w, t = uTime * (0.35 + 0.3 * s) + s * 90.0;
+            vec3 at = place.xyz + vec3(sin(t) + 0.5 * sin(t * 2.3 + s * 7.0), 0.45 * sin(t * 1.4 + 2.0) + 0.2 * sin(t * 3.1), cos(t * 0.8) + 0.4 * sin(t * 1.9)) * 0.85;
+            vGlow = pow(0.5 + 0.5 * sin(uTime * (0.9 + s * 0.8) + s * 60.0), 2.2);
+            vUv = uv * 2.0 - 1.0;
+            vec4 c = viewMatrix * vec4(at, 1.0);
+            c.xy += position.xy * (0.20 + 0.10 * s) * smoothstep(0.6, 2.0, -c.z);
+            gl_Position = projectionMatrix * c;
+        }
+    `,
+    fragmentShader: /* glsl */`
+        varying vec2 vUv; varying float vGlow;
+        void main() {
+            float r = length(vUv);
+            if (r > 1.0) discard;
+            gl_FragColor = vec4((vec3(0.62, 0.86, 0.16) * pow(1.0 - r, 3.0) * 0.55 + vec3(1.0, 0.98, 0.62) * smoothstep(0.16, 0.05, r)) * vGlow, 1.0);
+            ${COLOR_OUT}
+        }
     `,
 });
 
@@ -281,6 +310,15 @@ export const createShow = ({ mesh, many, lit, keep, uniforms, paintBoard, glow, 
 
     const halos = many(new THREE.PlaneGeometry(1, 1), keep(createHaloMaterial(uniforms, glow)), haloCount, still);
     halos.renderOrder = 4;
+
+    if (IS_NIGHT) {
+        const spots = [];
+        for (let i = 0; i < (lowTier ? 60 : 130); i++) {
+            const x = (i % 2 ? 1 : -1) * (2.2 + rand(i, 101) ** 1.4 * 11), z = 32 + rand(i, 102) * 49;
+            spots.push(x, Math.max(shoreAt(x, z), WATER_Y) + 0.5 + rand(i, 103) * 1.7, z, rand(i, 104));
+        }
+        cloud(instanced(new THREE.PlaneGeometry(1, 1), { place: [spots, 4] }), createFireflyMaterial(uniforms), still).renderOrder = 4;
+    }
 
     // lotus flowers and their leaves, in the quiet water beside the bridge
     const flowers = [], seeds = [], pads = [];

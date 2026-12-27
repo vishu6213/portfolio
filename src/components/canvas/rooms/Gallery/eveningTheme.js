@@ -13,7 +13,6 @@ export const EVENING = {
     beamRelief: tex('beam_relief'),
     linen: tex('linen'),
 };
-export const projectPicture = (name) => tex(`project_${name}`);
 
 const kept = new Map();
 /**

@@ -22,4 +22,4 @@ Allow: /
 User-agent: Meta-ExternalAgent
 Allow: /
 
-Sitemap: https://vishvajeet.com/sitemap.xml
+Sitemap: https://portfolio-umber-three-67.vercel.app/sitemap.xml

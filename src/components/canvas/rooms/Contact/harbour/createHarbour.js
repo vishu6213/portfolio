@@ -20,12 +20,12 @@ const LAMP_CORD = 0.24;
 const DRIFTING = 20, CRANES = 5;
 const FLIGHT = 4.6;                                                           // seconds the paper plane is in the air
 
-/** Where the three boats lie; on a narrow screen closer together and smaller. */
+/** Where the five boats lie: x, z and size. In a wide arc, or on a narrow screen two, one, two, the far ones larger. */
 export const MOORINGS = {
-    wide: { scale: 1, at: [[-2.95, -6.9], [0, -7.9], [2.95, -6.9]] },
-    narrow: { scale: 0.74, at: [[-1.62, -6.7], [0, -8.6], [1.62, -6.7]] },
+    wide: [[-4.45, -8.1, 0.80], [-2.28, -8.7, 0.80], [0, -9.0, 0.81], [2.28, -8.7, 0.80], [4.45, -8.1, 0.80]],
+    narrow: [[-1.15, -6.25, 0.555], [1.15, -6.25, 0.555], [0, -11.0, 0.88], [-3.05, -16.8, 1.4], [3.05, -16.8, 1.4]],
 };
-const COMING_FROM = [[-15, -13], [0, -27], [15, -13]];
+const COMING_FROM = [[-15, -13], [-7, -27], [0, -30], [7, -27], [15, -13]];
 
 /** The harbour in one go; harbourSteps() is the same with a pause after every few milliseconds of work. */
 export const createHarbour = (options) => {
@@ -225,7 +225,7 @@ export function* harbourSteps({ textures, boulder, choices, lowTier }) {
         return { pivot, swing: 0, speed: 0 };
     });
 
-    // ---- the three boats ------------------------------------------------------------------------------------------------------------
+    // ---- the five boats ------------------------------------------------------------------------------------------------------------
     yield;
     const sign = signGeometry(), hull = boatGeometry(2.9, 0.98);
     const boats = choices.map((choice, i) => {
@@ -264,12 +264,12 @@ export function* harbourSteps({ textures, boulder, choices, lowTier }) {
 
     // ---- light around the flames, petals, what a click throws up ------------------------------------------------------------------------------
     yield;
-    const HALOS = 6 + DRIFTING;
+    const POSTS = boats.length, FAR = POSTS + lamps.length, HALOS = FAR + 1 + DRIFTING;      // boats first, then the pier's lanterns, the pagoda, those adrift
     const halos = cards(reflected, new THREE.PlaneGeometry(1, 1), createHaloMaterial(uniforms), HALOS, { place: [4, new Float32Array(HALOS * 4)] });
     halos.renderOrder = 8;
     const haloAt = halos.geometry.attributes.place;
     haloAt.setUsage(THREE.DynamicDrawUsage);
-    haloAt.setXYZW(5, 18, 2.6, -40, 9);
+    haloAt.setXYZW(FAR, 18, 2.6, -40, 9);
     const petalShape = new THREE.PlaneGeometry(1, 1.25, 3, 3), seeds = (count) => ({ seed: [4, new Float32Array(count * 4).map((_, i) => rand(i, 9))] });
     const petalCount = lowTier ? 90 : 240, burstCount = lowTier ? 40 : 90;
     cards(dry, petalShape, createPetalMaterial(uniforms), petalCount, seeds(petalCount));
@@ -294,7 +294,7 @@ export function* harbourSteps({ textures, boulder, choices, lowTier }) {
     };
     /** A lantern is chosen: petals fly up and a paper plane sets out through the gate. */
     const choose = (i) => {
-        const b = boats[i], top = WATER_Y + (SIGN.foot + SIGN.height + 0.5) * moorings.scale, s = b.x ? Math.sign(b.x) : 1;
+        const b = boats[i], top = WATER_Y + (SIGN.foot + SIGN.height + 0.5) * moorings[i][2], s = b.x ? Math.sign(b.x) : 1;
         b.flash = 1;
         b.tiltSpeed += 0.9 * s;
         burst.set(b.x, top - 0.5, b.z + 0.5, 0);
@@ -313,16 +313,16 @@ export function* harbourSteps({ textures, boulder, choices, lowTier }) {
         sparks.visible = burst.w < 4;
 
         boats.forEach((b, i) => {
-            const come = 1 - (1 - THREE.MathUtils.clamp((arrived - 1.4 - i * 0.18) / 3.3, 0, 1)) ** 3, [mx, mz] = moorings.at[i], [fx, fz] = COMING_FROM[i];
+            const come = 1 - (1 - THREE.MathUtils.clamp((arrived - 1.4 - i * 0.18) / 3.3, 0, 1)) ** 3, [mx, mz, full] = moorings[i], [fx, fz] = COMING_FROM[i];
             b.hover = damp(b.hover, hovered === i ? 1 : 0, 7, dt);
             b.dim = damp(b.dim, hovered >= 0 && hovered !== i ? 1 : 0, 5, dt);
             b.flash = damp(b.flash, 0, 2.2, dt);
             b.x = lerp(fx, mx, come) + Math.sin(now * 0.33 + i * 2.1) * 0.07;
             b.z = lerp(fz, mz, come) + Math.sin(now * 0.27 + i * 1.3) * 0.09 + b.hover * 0.28;
-            const s = moorings.scale * (1 + b.hover * 0.045), h = swellAt(b.x, b.z, now);
+            const s = full * (1 + b.hover * 0.045), h = swellAt(b.x, b.z, now);
             const roll = (swellAt(b.x + 1, b.z, now) - swellAt(b.x - 1, b.z, now)) * 0.42, pitch = (swellAt(b.x, b.z - 0.5, now) - swellAt(b.x, b.z + 0.5, now)) * 0.55;
             b.boat.position.set(b.x, WATER_Y + 0.10 * s + h * 0.85 + b.hover * 0.05, b.z);
-            b.boat.rotation.set(-pitch, Math.atan2(-b.x, -b.z) * 0.78 + (1 - come) * (i - 1) * 0.5 + Math.sin(now * 0.21 + i) * 0.03, roll);
+            b.boat.rotation.set(-pitch, Math.atan2(-b.x, -b.z) * 0.78 + (1 - come) * (i - (boats.length - 1) / 2) * 0.35 + Math.sin(now * 0.21 + i) * 0.03, roll);
             b.boat.scale.setScalar(s);
             // the tall lantern stands a little loosely: it lags behind the boat like a pendulum turned upside down
             b.tiltSpeed += (-(b.tilt + roll * 0.7) * 34 - b.tiltSpeed * 2.6) * dt;
@@ -342,8 +342,8 @@ export function* harbourSteps({ textures, boulder, choices, lowTier }) {
             lamp.swing += lamp.speed * dt;
             lamp.pivot.rotation.set(lamp.swing * 0.4, 0, lamp.swing);
             const level = smooth(arrived, 1.6 + i * 0.3, 2.3 + i * 0.3), { x, y, z } = lamp.pivot.position, drop = LAMP_CORD + 0.17;
-            uniforms.uLamp.value[3 + i].set(x + Math.sin(lamp.swing) * drop, y - drop, z, level * 0.75);
-            haloAt.setXYZW(3 + i, x + Math.sin(lamp.swing) * drop, y - drop, z - 0.2, 1.9 * level);
+            uniforms.uLamp.value[POSTS + i].set(x + Math.sin(lamp.swing) * drop, y - drop, z, level * 0.75);
+            haloAt.setXYZW(POSTS + i, x + Math.sin(lamp.swing) * drop, y - drop, z - 0.2, 1.9 * level);
         });
         lampMaterial.uniforms.uLevel.value = smooth(arrived, 1.6, 2.4) * 1.5;
 
@@ -353,7 +353,7 @@ export function* harbourSteps({ textures, boulder, choices, lowTier }) {
             const tip = Math.sin(now * 0.9 + l.phase) * 0.05;
             put(driftPapers, i, x, y, z, tip, l.phase + now * 0.05, tip * 0.7, size);
             driftFloats.setMatrixAt(i, HALF.matrix);
-            haloAt.setXYZW(6 + i, x, y + 0.32 * size, z + 0.2, size > 0.02 ? 1.7 * size : 0);
+            haloAt.setXYZW(FAR + 1 + i, x, y + 0.32 * size, z + 0.2, size > 0.02 ? 1.7 * size : 0);
         });
         driftPapers.instanceMatrix.needsUpdate = driftFloats.instanceMatrix.needsUpdate = haloAt.needsUpdate = true;
 

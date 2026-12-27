@@ -11,12 +11,8 @@ import { MOORINGS, createHarbour, harbourSteps } from './harbour/createHarbour';
 import { WATER_Y } from './harbour/harbourShaders';
 import { SIGN } from './harbour/harbourModels';
 import { inSteps } from '../../../../utils/gpu/prepare';
+import { CONTACTS, openContact } from '../../../../data/profile';
 
-const CHOICES = [
-    { id: 'telegram', label: 'Telegram', name: '@vishu_069', open: () => window.open('https://t.me/vishu_069', '_blank', 'noopener') },
-    { id: 'message', label: 'Message', name: 'Write me an email', open: () => window.open('mailto:hie.vishu@gmail.com', '_self') },
-    { id: 'instagram', label: 'Instagram', name: '@vi5hu', open: () => window.open('https://www.instagram.com/vi5hu', '_blank', 'noopener') },
-];
 const BOULDER = '/models/sakura-gate/boulder.glb';
 const SEA_SOUND = { volume: 2, distance: 2, rolloff: 1.2 };
 const EYE = [0, 1.95, 3.07];                                                  // where the visitor stands in this room
@@ -35,10 +31,10 @@ const dress = (textures) => [textures.clouds, textures.noise, textures.waves].fo
 
 const plan = (textures, boulder) => {
     dress(textures);
-    return { textures, boulder: boulder.scene, choices: CHOICES, lowTier: isTouchDevice() };
+    return { textures, boulder: boulder.scene, choices: CONTACTS, lowTier: isTouchDevice() };
 };
 
-/** The harbour at golden hour: three lantern boats, one for each way to get in touch. */
+/** The harbour at golden hour: five lantern boats, one for each way to get in touch. */
 const ContactRoom = (props) => {
     const textures = useTexture(CONTACT_TEXTURES);
     const boulder = useGLTF(BOULDER);
@@ -86,7 +82,7 @@ const Harbour = ({ showRoom, onReady, isExiting, isWarmup, textures, boulder }) 
         if (!active) return;
         world.choose(index);
         unlockAchievement('contact_choose');
-        CHOICES[index].open();
+        openContact(CONTACTS[index]);
     };
     /** The pointer draws rings on the water. */
     const touchWater = (event, strength, apart) => {
@@ -118,17 +114,17 @@ const Harbour = ({ showRoom, onReady, isExiting, isWarmup, textures, boulder }) 
         <group position={[0, -0.7, -5]}>
             <group ref={root} position={EYE}>
                 <primitive object={world.group} dispose={null} />
-                {active && moorings.at.map(([x, z], i) => (
+                {active && moorings.map(([x, z, scale], i) => (
                     <mesh
-                        key={CHOICES[i].id}
+                        key={CONTACTS[i].id}
                         visible={false}
-                        position={[x, WATER_Y + 1.05 * moorings.scale, z + 0.2]}
+                        position={[x, WATER_Y + 1.05 * scale, z + 0.2]}
                         rotation={[0, Math.atan2(-x, -z) * 0.78, 0]}
                         onPointerOver={(event) => { event.stopPropagation(); point(i); }}
                         onPointerOut={() => point(-1)}
                         onClick={(event) => { event.stopPropagation(); choose(i); }}
                     >
-                        <boxGeometry args={[(SIGN.width + 0.5) * moorings.scale, 2.5 * moorings.scale, 0.9]} />
+                        <boxGeometry args={[(SIGN.width + 0.5) * scale, 2.5 * scale, 0.9]} />
                     </mesh>
                 ))}
                 {active && (

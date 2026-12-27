@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { WINDOWS, vec3 } from './corridorLooks';
 
 // Where the character stands (x, z) and whether it is there: the floor needs it for the shadow
 export const heroPlace = { value: new THREE.Vector3(0, 0, 0) };
@@ -16,7 +17,7 @@ export const corridorSeen = /* glsl */`
             if (r.x < 0.0) {
                 float along = fract(-h.z / 3.7 + 0.2);
                 float open = smoothstep(0.25 - blur, 0.25 + blur, along) * smoothstep(1.0 + blur, 1.0 - blur, along);
-                vec3 outside = mix(vec3(0.95, 0.72, 0.76), vec3(0.93, 0.97, 1.0), smoothstep(-0.7 - blur, 0.3 + blur, h.y));
+                vec3 outside = mix(vec3(0.95, 0.72, 0.76), vec3(0.93, 0.97, 1.0), smoothstep(-0.7 - blur, 0.3 + blur, h.y)) * ${vec3(WINDOWS.outside)};
                 seen = mix(vec3(0.80, 0.68, 0.52), outside, open);
                 seen *= mix(0.42, 1.0, smoothstep(-1.72, -1.72 + 0.25 + blur, h.y));
                 seen *= 1.0 - 0.7 * smoothstep(0.16 + blur, 0.02, abs(h.y - 1.12));
@@ -37,7 +38,7 @@ export const corridorSeen = /* glsl */`
 const daylight = /* glsl */`
     float fromWindow = smoothstep(3.6, -3.6, vRoom.x);
     float corner = smoothstep(0.0, 0.55, 1.78 - abs(vRoom.y)) * 0.5 + 0.5;
-    diffuseColor.rgb *= mix(vec3(0.74, 0.70, 0.70), vec3(1.08, 1.05, 1.0), fromWindow) * mix(vec3(0.70, 0.62, 0.58), vec3(1.0), corner);`;
+    diffuseColor.rgb *= mix(${vec3(WINDOWS.room[0])}, ${vec3(WINDOWS.room[1])}, fromWindow) * mix(vec3(0.70, 0.62, 0.58), vec3(1.0), corner);`;
 
 /** Adds the corridor's daylight to a MeshBasicMaterial. `extra` is GLSL that runs after it and may use vRoom. */
 export const inDaylight = (material, extra = '', key = 'plain') => {

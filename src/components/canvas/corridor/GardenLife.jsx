@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useSakuraTextures } from './useSakuraTextures';
 import { REAL, DOORWAY_REF } from './sakuraTheme';
 import { breeze, gustGlsl } from './breeze';
+import { WINDOWS, vec3 } from './corridorLooks';
 
 const DOORWAY = { stencilWrite: true, stencilRef: DOORWAY_REF, stencilFunc: THREE.NotEqualStencilFunc };
 
@@ -75,7 +76,7 @@ const Petals = () => {
                 varying float vLight, vFade;
                 void main() {
                     vec4 petal = texture2D(uMap, vUv);
-                    gl_FragColor = vec4(min(petal.rgb * vLight * 1.06, vec3(1.0)), petal.a * vFade);
+                    gl_FragColor = vec4(min(petal.rgb * vLight * 1.06, vec3(1.0)) * mix(${vec3(WINDOWS.outside)}, vec3(1.0), 0.18), petal.a * vFade);
                     if (gl_FragColor.a < 0.02) discard;
                     #include <colorspace_fragment>
                 }`,
@@ -157,7 +158,7 @@ const Birds = () => {
                         // white feathers in haze; darker flight feathers, beak and legs
                         vec3 color = mix(vec3(0.97, 0.965, 0.96), vec3(0.62, 0.64, 0.70), smoothstep(0.72, 1.0, abs(vAt.x)) * 0.8);
                         color = mix(color, vec3(0.50, 0.46, 0.44), smoothstep(0.36, 0.42, vAt.z) + smoothstep(-0.50, -0.54, vAt.z));
-                        gl_FragColor = vec4(gl_FrontFacing ? color : color * 0.90, 1.0);
+                        gl_FragColor = vec4((gl_FrontFacing ? color : color * 0.90) * ${vec3(WINDOWS.outside)}, 1.0);
                         #include <colorspace_fragment>
                     }`,
             }),

@@ -10,10 +10,14 @@ const WARM_LAYER = 30;                        // render layer used only for the 
 const COMPILE_TIMEOUT = 20000;
 
 // a hidden tab gets no animation frames, but may well go on preparing
-const nextFrame = () => new Promise((resolve) => { if (document.hidden) setTimeout(resolve, 50); else requestAnimationFrame(resolve); });
+const frame = () => new Promise((resolve) => { if (document.hidden) setTimeout(resolve, 50); else requestAnimationFrame(resolve); });
+const nextFrame = async () => { do await frame(); while (rush.held); };
 
-/** `on` while the picture of the garden covers the page: nothing moves yet, so everything may work at full speed. */
-export const rush = { on: false };
+/**
+ * `on` while the picture of the garden covers the page: nothing moves yet, so everything may work at full speed.
+ * `held` while the quick view is read: all of it waits.
+ */
+export const rush = { on: false, held: false };
 const RUSH_BUDGET = 30;
 
 /** Runs a generator a few milliseconds per frame and resolves with what it returns. */

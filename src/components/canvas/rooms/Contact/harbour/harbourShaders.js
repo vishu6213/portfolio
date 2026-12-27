@@ -4,9 +4,9 @@ import * as THREE from 'three';
 export const WATER_Y = -2.05;
 export const DECK_Y = -1.5;
 const SUN_UP = 0.128;                                                         // height of the sun over the horizon (tangent)
-const LAMPS = 5;                                                              // three boats, two posts of the pier
+const LAMPS = 7;                                                              // five boats, two posts of the pier
 const RINGS = 8;
-const FEET = 10;                                                              // things standing in the water, for the foam around them
+const FEET = 12;                                                              // things standing in the water, for the foam around them
 
 export const createUniforms = (textures) => ({
     uTime: { value: 0 },

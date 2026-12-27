@@ -1,0 +1,54 @@
+.quick-button {
+    position: fixed;
+    top: max(18px, env(safe-area-inset-top));
+    right: calc(max(22px, env(safe-area-inset-right)) + 44px);           // left of the music button
+    z-index: 105;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 14px 0 10px;
+    border: 1px solid rgba(255, 224, 170, 0.65);
+    border-radius: 17px;
+    background: rgba(38, 24, 29, 0.78);
+    box-shadow: 0 2px 8px rgba(20, 10, 15, 0.22);
+    color: #ffebc7;
+    font: 600 13px/1 Georgia, 'Times New Roman', serif;
+    white-space: nowrap;
+    cursor: pointer;
+    animation: quick-in 0.7s 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    transition: background 0.2s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+
+    // a 44px high place to tap
+    &::before {
+        content: '';
+        position: absolute;
+        inset: -6px 0;
+    }
+
+    svg {
+        width: 15px;
+        height: 15px;
+        fill: #ffd27a;
+    }
+
+    &:hover {
+        background: rgba(60, 34, 32, 0.95);
+        transform: translateY(-1px);
+    }
+
+    &:active { transform: scale(0.96); }
+
+    &:focus-visible {
+        outline: 2px solid #fff0bf;
+        outline-offset: 3px;
+    }
+
+    @media (max-width: 768px) {
+        top: max(12px, env(safe-area-inset-top));
+        right: calc(max(14px, env(safe-area-inset-right)) + 44px);
+    }
+    @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+
+@keyframes quick-in { from { opacity: 0; transform: translateY(-14px); } }
