@@ -4,14 +4,10 @@ import * as THREE from 'three';
 import { SAKURA } from './sakuraTheme';
 import { useSakuraTextures } from './useSakuraTextures';
 import AnimationBackdrop from './AnimationBackdrop';
-import { Prepared } from './RoomWarmup';
+import { Prepared } from './Prepared';
 import { PHONE, release } from '../../../utils/gpu/phone';
 
-// Eagerly import room components - textures are preloaded during the preloader phase
-import GalleryRoom from '../rooms/Gallery/GalleryRoom';
-import StudioRoom from '../rooms/Studio/StudioRoom';
-import AboutRoom from '../rooms/About/AboutRoom';
-import ContactRoom from '../rooms/Contact/ContactRoom';
+import { GalleryRoom, AboutRoom, ContactRoom, warmed } from './rooms';
 
 // Room configurations
 const ROOM_CONFIG = {
@@ -52,14 +48,17 @@ const litPlane = (width, height, axis, towardsLight) => {
 
 /**
  * On a phone only the visited room is in memory: it is prepared behind the closed door, which opens once all of it
- * is on the GPU, and its pictures leave the GPU with the visitor. Computers have prepared every room before.
+ * is on the GPU, and its pictures leave the GPU with the visitor. A computer does the same on the first visit and
+ * then keeps the room, so the next time its door opens at once.
  */
 const Visit = ({ Room, onReady, ...props }) => {
     const root = useRef();
     const waitingFor = useRef(new Set(['room', 'gpu'])).current;
-    const [shown, setShown] = useState(!PHONE);
+    const [cold] = useState(() => PHONE || !warmed.has(Room));
+    const [shown, setShown] = useState(!cold);
     const done = (part) => {
         if (!waitingFor.delete(part) || waitingFor.size) return;
+        if (!PHONE) warmed.add(Room);
         setShown(true);
         onReady?.();
     };
@@ -74,8 +73,8 @@ const Visit = ({ Room, onReady, ...props }) => {
     return (
         <group ref={root} visible={shown}>
             <Suspense fallback={null}>
-                <Room {...props} onReady={PHONE ? roomReady : onReady} />
-                {PHONE && <Prepared root={root} onDone={gpuReady} budget={14} atOnce={6} />}
+                <Room {...props} onReady={cold ? roomReady : onReady} />
+                {cold && <Prepared root={root} onDone={gpuReady} budget={14} atOnce={4} />}
             </Suspense>
         </group>
     );

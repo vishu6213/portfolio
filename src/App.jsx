@@ -4,28 +4,36 @@ import { Canvas, useThree } from '@react-three/fiber';
 
 import PaperTransition from './components/dom/PaperTransition';
 import { AudioProvider, useAudio } from './context/AudioManager';
-import { initAudio, setMuted, switchSectionAudio, unlockAudio } from './utils/audioManager';
+import { allowMusic, initAudio, setMuted, switchSectionAudio, unlockAudio } from './utils/audioManager';
 import { PerformanceProvider, usePerformance } from './context/PerformanceContext';
 import { SceneProvider, useScene } from './context/SceneContext';
 import NavigationUI from './components/ui/NavigationUI';
 import GlobalOverlay from './components/ui/GlobalOverlay';
+import ButtonsRehearsal from './components/ui/ButtonsRehearsal';
 import ScreenReaderOverlay from './components/ui/ScreenReaderOverlay';
 import { useDocumentMeta } from './hooks/useDocumentMeta';
 import { queueTextureUploads, rush } from './utils/gpu/prepare';
 import RotatePhonePrompt from './components/ui/RotatePhonePrompt';
 import { PHONE } from './utils/gpu/phone';
+import { canDraw } from './utils/gpu/canDraw';
 import PhoneSharpness from './utils/gpu/PhoneSharpness';
 import QuickButton from './components/quick/QuickButton';
 import WalkHint from './components/ui/WalkHint';
-import { useQuickView } from './components/quick/useQuickView';
+import DoorHint from './components/ui/DoorHint';
+import GuideLine from './components/ui/GuideLine';
+import { startsOpen, useQuickView } from './components/quick/useQuickView';
 import GuideCorner from './components/guide/GuideCorner';
 import MailSheet from './components/mail/MailSheet';
 
 // Lazy load the heavy 3D experience
-const Experience = lazy(() => import('./components/canvas/Experience'));
+const experienceCode = () => import('./components/canvas/Experience');
+const Experience = lazy(experienceCode);
 const QuickView = lazy(() => import('./components/quick/QuickView'));
 
 import './styles/main.scss';
+
+const CAN_DRAW = canDraw();
+if (CAN_DRAW && !startsOpen) experienceCode().catch(() => {});      // at once, not only when React gets there
 
 // Helper component to handle section-based audio and global unlock
 const GlobalAudioEnabler = () => {
@@ -96,9 +104,9 @@ function ResponsiveCamera() {
 
 // The experience hums on deep bass drones; they would clash with the melody of the section's music
 const EXPERIENCE_DRONE_LEVEL = 0;
-// Prepare the first live frames during the corridor, then let WebGL sleep until entry.
-const StudioIframe = ({ isVisible, onCover, onReady }) => {
-  const [entering, setEntering] = useState(false);
+// Starts behind its closed door on the first visit, and sleeps between visits.
+const StudioIframe = ({ isVisible, onCover }) => {
+  const [entering, setEntering] = useState(true);          // it is only started for somebody at its door
   const [ready, setReady] = useState(false);
   const iframeRef = useRef(null);
   const visited = useRef(false);
@@ -140,8 +148,6 @@ const StudioIframe = ({ isVisible, onCover, onReady }) => {
     return () => clearInterval(timer);
   }, [ready, isVisible, isSilent]);
 
-  useEffect(() => { if (ready) onReady(); }, [ready, onReady]);
-
   useEffect(() => {
     if (!ready) return;
     const render = iframeRef.current.contentWindow.Render;
@@ -149,6 +155,12 @@ const StudioIframe = ({ isVisible, onCover, onReady }) => {
     if (isVisible || entering) render.resume();
     else render.pause();
   }, [ready, isVisible, entering]);
+
+  useEffect(() => {
+    window.studioLive = ready;
+    if (ready) window.dispatchEvent(new Event('studio-live'));
+    return () => { window.studioLive = false; };
+  }, [ready]);
 
   const show = isVisible && ready;
   useEffect(() => {
@@ -189,13 +201,17 @@ function AppContent() {
   const { currentRoom, exitRequested, isTeleporting, hasEntered } = useScene();
   const quick = useQuickView();
   // Whoever comes straight to /quick gets a plain, light page; the 3D world starts loading when they close it
-  const [begun, setBegun] = useState(!quick.open);
-  if (!begun && !quick.open) setBegun(true);
-  useEffect(() => { rush.held = quick.open; }, [quick.open]);
+  // and where nothing can be drawn (no WebGL: some old computers, search engines) that page is the whole portfolio
+  const reading = quick.open || !CAN_DRAW;
+  const [begun, setBegun] = useState(!reading);
+  if (!begun && !reading) setBegun(true);
+  useEffect(() => { rush.held = reading; }, [reading]);
 
   useEffect(() => {
     initAudio();
   }, []);
+
+  useEffect(() => { if (isLoaded) allowMusic(); }, [isLoaded]);
 
   const handleSceneReady = useCallback(() => {
     requestAnimationFrame(() => {
@@ -216,16 +232,17 @@ function AppContent() {
   const handleProgress = useCallback((share) => {
     document.getElementById('garden-still')?.style.setProperty('--ready', share);
   }, []);
-  const [studioReady, setStudioReady] = useState(false);
-  const handleStudioReady = useCallback(() => setStudioReady(true), []);
   const [asking, setAsking] = useState(false);           // the prompt to turn the phone covers everything
-  // The studio page takes a second or two to start, on the same processor as everything else. A computer does that
-  // behind the still picture. A phone has no memory to spare: there it exists only during a visit.
-  const [studioStarted, setStudioStarted] = useState(!PHONE);
-  if (PHONE && studioStarted !== (currentRoom === 'studio')) {
-    setStudioStarted(!studioStarted);
-    setStudioReady(false);
-  }
+  // The studio page is large: it starts behind its closed door. A computer keeps it for the next visit;
+  // a phone has no memory to spare: there it exists only during a visit.
+  const [studioStarted, setStudioStarted] = useState(false);
+  const inStudio = currentRoom === 'studio';
+  if (studioStarted !== inStudio && (PHONE || inStudio)) setStudioStarted(inStudio);
+  useEffect(() => {
+    const start = () => setStudioStarted(true);
+    window.addEventListener('studio-needed', start);
+    return () => window.removeEventListener('studio-needed', start);
+  }, []);
   const [dpr, setDpr] = useState(settings.dpr);
 
   const hasTransparentBackground = currentRoom === 'studio';
@@ -236,7 +253,7 @@ function AppContent() {
       <GlobalAudioEnabler />
       <div className="app">
         {begun && studioStarted && (
-          <StudioIframe isVisible={currentRoom === 'studio' && !exitRequested} onCover={setStudioCoversCanvas} onReady={handleStudioReady} />
+          <StudioIframe isVisible={currentRoom === 'studio' && !exitRequested} onCover={setStudioCoversCanvas} />
         )}
         <div className="canvas-wrapper">
           {begun && <Canvas
@@ -276,29 +293,31 @@ function AppContent() {
                 isLoaded={isLoaded}
                 onSceneReady={handleSceneReady}
                 onProgress={handleProgress}
-                studioReady={studioReady || !studioStarted}
                 performanceTier={tier}
               />
             </Suspense>
           </Canvas>}
         </div>
 
+        {!reading && <ScreenReaderOverlay />}
         {/* Navigation UI - Hamburger, Map, Back, Audio */}
         {isLoaded && (
           <>
             <NavigationUI />
             <GlobalOverlay />
             <PaperTransition />
-            <ScreenReaderOverlay />
             <GuideCorner onQuick={quick.show} hidden={quick.open} />
           </>
         )}
       </div>
       {hasEntered && !quick.open && !currentRoom && !isTeleporting && <QuickButton onOpen={quick.show} />}
       {hasEntered && !quick.open && !currentRoom && !isTeleporting && <WalkHint />}
+      {hasEntered && !quick.open && <DoorHint />}
+      {hasEntered && !quick.open && !currentRoom && !isTeleporting && <GuideLine />}
+      {begun && !isLoaded && !reading && <ButtonsRehearsal />}
       <MailSheet />
-      {quick.open && <Suspense fallback={null}><QuickView onClose={quick.hide} /></Suspense>}
-      {currentRoom !== 'studio' && !quick.open && <RotatePhonePrompt onShown={setAsking} />}
+      {reading && <Suspense fallback={null}><QuickView onClose={CAN_DRAW ? quick.hide : undefined} /></Suspense>}
+      {currentRoom !== 'studio' && !reading && <RotatePhonePrompt onShown={setAsking} />}
     </>
   );
 }

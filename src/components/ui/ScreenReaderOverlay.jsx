@@ -3,7 +3,10 @@ import { EXPERIENCE } from '../../data/profile';
 import { SKILLS } from '../canvas/rooms/About/story/skills';
 import { useGalleryProjects, useStudioContent, useAwards } from '../../hooks/useSanityData';
 import { NAME, ROLE } from '../../data/profile';
+import { pageText } from '../../seo/pages';
 import '../../styles/ScreenReaderOverlay.scss';
+
+const TEXT = { __html: pageText('home') };          // built from the portfolio's own data, nothing a visitor typed
 
 /**
  * ScreenReaderOverlay — A7 Accessibility
@@ -172,6 +175,8 @@ const ScreenReaderOverlay = () => {
                     </>
                 )}
             </nav>
+
+            {!isInRoom && <article className="sr-only" dangerouslySetInnerHTML={TEXT} />}
 
             {/* Live region for state changes */}
             <div aria-live="polite" aria-atomic="true" className="sr-only">

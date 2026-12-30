@@ -57,6 +57,9 @@
     @media (max-width: 480px) {
         right: 14px;
         bottom: max(14px, env(safe-area-inset-bottom));
+
+        // the hint at the start of the corridor needs this place first
+        body:has(.walk-hint) & span { animation: none; }
     }
     @media (prefers-reduced-motion: reduce) {
         animation: none;

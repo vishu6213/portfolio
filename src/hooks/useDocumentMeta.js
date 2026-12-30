@@ -1,38 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { useScene } from '../context/SceneContext';
-import { NAME, ROLE, SITE } from '../data/profile';
+import { SITE } from '../data/profile';
+import { PAGES } from '../seo/pages';
 
 /**
  * useDocumentMeta — Dynamic Meta Tags & Virtual Routing (History API)
  */
 
-const ROOM_META = {
-    null: {
-        path: '/',
-        title: `${NAME} — ${ROLE}`,
-        description: `Portfolio of ${NAME}, ${ROLE}: AI agents, RAG systems and modern web apps, shown in an interactive 3D Japanese garden.`,
-    },
-    about: {
-        path: '/about',
-        title: 'About Me — Vishvajeet Tiwari Portfolio',
-        description: 'Learn about Vishvajeet Tiwari — ServiceNow & AI Engineer: skills, journey and certificates.',
-    },
-    gallery: {
-        path: '/gallery',
-        title: 'Gallery & Projects — Vishvajeet Tiwari Portfolio',
-        description: 'Browse the interactive 3D gallery of web development projects by Vishvajeet Tiwari. Each project is displayed as a hand-drawn card you can flip and explore.',
-    },
-    studio: {
-        path: '/studio',
-        title: 'The Studio — Vishvajeet Tiwari Portfolio',
-        description: 'Explore Vishvajeet Tiwari\'s content studio — projects, blog posts, and tools displayed on floating monitors in an immersive 3D space.',
-    },
-    contact: {
-        path: '/contact',
-        title: 'Contact — Vishvajeet Tiwari Portfolio',
-        description: 'Get in touch with Vishvajeet Tiwari. Find LinkedIn, email, Telegram and Instagram in this interactive 3D harbour.',
-    },
-};
+// Whoever opened /quick keeps the title of that page; the address itself is looked after by useQuickView.js
+const cameForQuick = window.location.pathname.replace(/\/+$/, '') === PAGES.quick.path;
 
 // Map URL paths back to room IDs for deep linking
 const PATH_TO_ROOM = {
@@ -49,14 +25,14 @@ export function getInitialRoomFromUrl() {
 }
 
 export function useDocumentMeta() {
-    const { currentRoom, teleportTo, hasEntered } = useScene();
+    const { currentRoom, teleportTo, initialRoom, deeplinkHandled } = useScene();
     const isHandlingPopState = useRef(false);
     const lastPushedRoom = useRef(undefined); // Track what we last pushed to avoid duplicates
 
     // Update document meta and URL when room changes
     useEffect(() => {
-        const roomKey = currentRoom === null ? 'null' : currentRoom;
-        const meta = ROOM_META[roomKey] || ROOM_META['null'];
+        // somebody on the way to a room by its address keeps the title that came with the page
+        const meta = PAGES[currentRoom ?? (initialRoom && !deeplinkHandled.current ? initialRoom : null)] ?? (cameForQuick ? PAGES.quick : PAGES.home), address = PAGES[currentRoom]?.path ?? '/';
 
         // Update the page title
         document.title = meta.title;
@@ -86,14 +62,14 @@ export function useDocumentMeta() {
         // Push to browser history
         if (!isHandlingPopState.current && lastPushedRoom.current !== currentRoom) {
             if (lastPushedRoom.current === undefined) {
-                window.history.replaceState({ room: currentRoom }, '', meta.path);
+                window.history.replaceState({ room: currentRoom }, '', address);
             } else {
-                window.history.pushState({ room: currentRoom }, '', meta.path);
+                window.history.pushState({ room: currentRoom }, '', address);
             }
             lastPushedRoom.current = currentRoom;
         }
         isHandlingPopState.current = false;
-    }, [currentRoom]);
+    }, [currentRoom, initialRoom, deeplinkHandled]);
 
     // Handle browser back/forward buttons
     useEffect(() => {

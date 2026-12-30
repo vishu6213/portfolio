@@ -3,20 +3,15 @@
  *
  * Music, credited in the audio panel (MUSIC_CREDITS):
  *   music_krishna_entrance.mp3 - "Enchanting Krishna Flute Theme": Rahul Krishnan (supplied by the site owner, licence not confirmed)
- *   music_krishna_corridor.mp3 - "Krishna Flute": Krishna, the first 55 s, looped (supplied by the site owner, licence not confirmed)
- *   music_canon_in_d.mp3       - Pachelbel, "Canon in D Major": Kevin MacLeod (incompetech.com), CC BY 4.0, so its credit has to stay
+ *     the only song: it goes on from the garden into the corridor, and plays with the animation too
  */
 
 export const MUSIC_CREDITS = [
     { title: 'Enchanting Krishna Flute Theme', artist: 'Rahul Krishnan' },
-    { title: 'Krishna Flute', artist: 'Krishna' },
-    { title: 'Canon in D', artist: 'Kevin MacLeod', url: 'https://incompetech.com', ccBy: true },
 ];
 
 const TRACKS = {
-    gardenMusic: { src: '/sounds/music_krishna_entrance.mp3', baseVolume: 1, early: true },
-    corridorMusic: { src: '/sounds/music_krishna_corridor.mp3', baseVolume: 1, early: true },
-    animationMusic: { src: '/sounds/music_canon_in_d.mp3', baseVolume: 1 },
+    song: { src: '/sounds/music_krishna_entrance.mp3', baseVolume: 1 },
     wind: { src: '/sounds/szumwiatru.mp3', baseVolume: 0.5 },
     roomWind: { src: '/sounds/wind_room.mp3', baseVolume: 1 }, // the same wind, much louder: here it plays without music
     sea: { src: '/sounds/szummorza.mp3', baseVolume: 1 },
@@ -24,12 +19,12 @@ const TRACKS = {
 
 // What is heard in each section, and how loud (0..1)
 const SECTION_MIX = {
-    entrance: { gardenMusic: 0.62, wind: 0.12 }, // until the temple doors open
-    corridor: { corridorMusic: 1 }, // its song is heard nowhere else: behind a door only that room's own sound plays
+    entrance: { song: 0.62, wind: 0.12 }, // until the temple doors open
+    corridor: { song: 0.8 }, // behind a door only that room's own sound plays
     about: { roomWind: 0.9 },
     gallery: { roomWind: 0.6 },
     contact: { sea: 1 },
-    studio: { animationMusic: 1 },
+    studio: { song: 0.8 },
     leaving: {}, // walking out through the end gate
 };
 
@@ -42,6 +37,7 @@ let isMuted = false;
 let globalMusicVolume = 0.5;
 let autoUnlockAttached = false;
 let fadeTimer = null;
+let mayStart = false;                          // a song is a large file: first the garden
 
 const clamp01 = (value) => Math.max(0, Math.min(1, value));
 
@@ -78,6 +74,7 @@ const fadeStep = () => {
 };
 
 const startSection = () => {
+    if (!mayStart) return;
     Object.entries(players).forEach(([key, player]) => {
         if (targetOf(key) > 0 && player.audio.paused) startPlayer(player);
     });
@@ -92,9 +89,9 @@ export const initAudio = () => {
         const savedVolume = parseFloat(localStorage.getItem('audio_volume'));
         if (!Number.isNaN(savedVolume)) globalMusicVolume = clamp01(savedVolume);
 
-        Object.entries(TRACKS).forEach(([key, { src, baseVolume, early, startAt }]) => {
+        Object.entries(TRACKS).forEach(([key, { src, baseVolume, startAt }]) => {
             const audio = new Audio();
-            audio.preload = early ? 'auto' : 'none';
+            audio.preload = 'none';                        // sound needs a gesture anyway; it streams from then on
             audio.src = src;
             audio.loop = true;
             audio.muted = isMuted;
@@ -119,6 +116,12 @@ export const initAudio = () => {
 export const switchSectionAudio = (section) => {
     initAudio();
     currentSection = SECTION_MIX[section] ? section : 'corridor';
+    startSection();
+};
+
+/** The first view is on screen: from now on music may be fetched. */
+export const allowMusic = () => {
+    mayStart = true;
     startSection();
 };
 

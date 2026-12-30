@@ -6,8 +6,6 @@
  "/textures/corridor/sakura/doorwall.webp",
  "/textures/corridor/sakura/doorwall_left.webp",
  "/textures/corridor/sakura/floor.webp",
- "/textures/corridor/sakura/hero_body.webp",
- "/textures/corridor/sakura/hero_jeans.webp",
  "/textures/corridor/sakura/mural.webp",
  "/textures/corridor/sakura/mural_dragon.webp",
  "/textures/corridor/sakura/mural_whale.webp",
@@ -76,5 +74,10 @@
  "/models/sakura-gate/paint-normal.webp",
  "/models/sakura-gate/paint.webp",
  "/models/sakura-gate/stone-normal.webp",
- "/models/sakura-gate/stone.webp"
+ "/models/sakura-gate/stone.webp",
+ "/models/hero/man-1.webp",
+ "/models/guide/atlas.webp",
+ "/models/guide/face.webp",
+ "/models/guide/skirt.webp",
+ "/models/guide/sleeve.webp"
 ]

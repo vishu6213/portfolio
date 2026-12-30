@@ -2,28 +2,32 @@
 
 @font-face {
     font-family: 'Cabin Sketch';
-    src: url('/fonts/CabinSketch-Bold.ttf') format('truetype');
+    src: url('/fonts/CabinSketch-Bold.woff2') format('woff2');
+    font-display: swap;
     font-weight: 700;
     font-style: normal;
 }
 
 @font-face {
     font-family: 'Cabin Sketch';
-    src: url('/fonts/CabinSketch-Regular.ttf') format('truetype');
+    src: url('/fonts/CabinSketch-Regular.woff2') format('woff2');
+    font-display: swap;
     font-weight: 400;
     font-style: normal;
 }
 
 @font-face {
     font-family: 'Fredericka the Great';
-    src: url('/fonts/FrederickatheGreat-Regular.ttf') format('truetype');
+    src: url('/fonts/FrederickatheGreat-Regular.woff2') format('woff2');
+    font-display: swap;
     font-weight: 400;
     font-style: normal;
 }
 
 @font-face {
     font-family: 'Rubik Scribble';
-    src: url('/fonts/RubikScribble-Regular.ttf') format('truetype');
+    src: url('/fonts/RubikScribble-Regular.woff2') format('woff2');
+    font-display: swap;
     font-weight: 400;
     font-style: normal;
 }

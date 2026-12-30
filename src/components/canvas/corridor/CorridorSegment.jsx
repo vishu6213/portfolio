@@ -6,6 +6,9 @@ import CorridorWalls from './CorridorWalls';
 import DoorSection from './DoorSection';
 import SegmentDoors from './SegmentDoors';
 import Avatar from './Avatar';
+import Roses from './Roses';
+import Throne from './Throne';
+import { FLOOR_Y } from './sakuraTheme';
 import HeroText from './HeroText';
 import Doodles from './Doodles';
 import CorridorDecorations from './CorridorDecorations';
@@ -120,19 +123,20 @@ const CorridorSegment = ({
             {/* Stretch -1 only reaches back to the garden's gate; its own welcome would stand far behind that, unseen */}
             {segmentIndex >= 0 && <group position={[0, 0, zOffset - 2]}>
                 {/* VISHU Text - centered (VISHU letters adjusted internally) */}
-                <HeroText position={[0, -0.1, -0.1]} />
+                <HeroText position={[0, -0.1, -0.75]} />
 
-                {/* Avatar - center */}
-                <Avatar position={[0, 0, -0.65]} />
-
+                {/* The character on his throne, in the middle: the visitor walks round them */}
+                <Throne position={[0, FLOOR_Y, -1.55]} />
+                <Roses position={[0, FLOOR_Y, -1.55]} />
+                <Avatar position={[0, 0, -1.55]} />
 
                 {/* Doodles around avatar */}
                 <Doodles />
             </group>}
 
             {/* === DOOR SECTIONS (wall + door + label as one unit) === */}
-            {/* Hidden during entrance animation for segment -1 */}
-            {!hideSegmentDoors && doors.map((door) => (
+            {/* Stretch -1 lies behind the garden's gate, where nobody ever sees its doors */}
+            {segmentIndex >= 0 && !hideSegmentDoors && doors.map((door) => (
                 <DoorSection
                     key={door.id}
                     position={[

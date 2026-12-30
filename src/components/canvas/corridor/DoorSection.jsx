@@ -1,3 +1,4 @@
+import { doorWaits } from './rooms';
 import { useRef, useState, useCallback, useEffect, useMemo } from 'react';
 import { SAKURA, corridorState } from './sakuraTheme';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -513,6 +514,7 @@ const DoorSection = ({
                 // 3. Door will open when room signals ready via onReady callback
                 //    OR after fallback timeout for rooms without onReady support
                 setShouldRenderRoom(true);
+                if (!roomReadyRef.current) doorWaits(true);
 
                 // During FAST teleport, we still want to WAIT for the room to be ready!
                 // So we do NOT open immediately anymore. We let the onReady callback handle it.
@@ -528,12 +530,13 @@ const DoorSection = ({
                         // If it timed out, we still use the current mode preference
                         openDoor(useFastMode);
                     }
-                }, PHONE ? 25000 : 8000);           // a phone loads the room only now
+                }, 25000);           // a phone, or a quick visitor, loads the room only now
             }
         });
     }, [camera, side, isOpen, isAnimating, setCameraOverride, isFastTeleport]);
 
     const openDoor = useCallback((fastMode = false) => {
+        doorWaits(false);
         if (!doorRef.current) return;
 
         setIsOpen(true);

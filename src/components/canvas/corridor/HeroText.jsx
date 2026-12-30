@@ -14,8 +14,8 @@ const NAME_SPACE = 0.045;  // extra room between the letters
 const TAGLINE = ['Developer', 'AI Engineer', 'ServiceNow AI Engineer'];
 const TAGLINE_SIZE = 0.098;
 const TAGLINE_GAP = 0.42;  // equal room between the roles
-const NAME_Y = 0.06;       // across the chest of the character, just below the face
-const TAGLINE_Y = -0.20;
+const NAME_Y = 0.93;       // above the head of the character
+const TAGLINE_Y = 0.66;
 
 const advance = (text, size, space = 0) => [...text].reduce((sum, char) => sum + cinzel.glyphs[char].ha / cinzel.resolution * size + space, -space);
 const NAME_SIZE = (NAME_WIDTH - NAME_SPACE * (NAME.length - 1)) / advance(NAME, 1);

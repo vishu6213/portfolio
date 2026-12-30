@@ -23,12 +23,16 @@ const MAX_SPEED = 10;      // units per second
 const MAX_LEAD = 8;        // how far the walk continues at most once the visitor stops scrolling
 const WALK_SMOOTH_TIME = 0.32;
 
+/** The way round the sofa at the start of the corridor (corridor/Sofa.jsx): how far the visitor walks beside the middle. */
+const ASIDE = 1.75;
+const wayRound = (z) => ASIDE * THREE.MathUtils.smoothstep(10.6 - z, 0, 3.0) * THREE.MathUtils.smoothstep(z, 1.8, 5.5);
+
 /** Critically damped spring with a speed limit: starts and stops softly. Returns [position, velocity]. */
-const smoothDamp = (from, to, velocity, dt) => {
+const smoothDamp = (from, to, velocity, dt, maxSpeed) => {
     const omega = 2 / WALK_SMOOTH_TIME;
     const x = omega * dt;
     const decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
-    const maxChange = MAX_SPEED * WALK_SMOOTH_TIME;
+    const maxChange = maxSpeed * WALK_SMOOTH_TIME;
     const change = THREE.MathUtils.clamp(from - to, -maxChange, maxChange);
     const step = (velocity + omega * change) * dt;
     return [from - change + (change + step) * decay, (velocity - omega * step) * decay];
@@ -119,8 +123,8 @@ const useInfiniteCamera = ({
             // Sync parallax with CURRENT camera position ONLY if we just enabled
             // To prevent snapping when achievements update the component
             if (!wasScrollEnabled) {
-                parallax.current = { x: camera.position.x, y: camera.position.y - 0.2 };
-                targetParallax.current = { x: camera.position.x, y: camera.position.y - 0.2 };
+                parallax.current = { x: camera.position.x - wayRound(camera.position.z), y: camera.position.y - 0.2 };
+                targetParallax.current = { x: camera.position.x - wayRound(camera.position.z), y: camera.position.y - 0.2 };
             }
 
             // Initialize glanceOffset with the CORRECT value for current position
@@ -358,11 +362,12 @@ const useInfiniteCamera = ({
         // Z movement and door glance - only when scroll is enabled
         if (scrollActive) {
             // The corridor ends at the closed gate (and behind the visitor at the entrance)
-            targetZ.current = THREE.MathUtils.clamp(targetZ.current, currentZ.current - MAX_LEAD, currentZ.current + MAX_LEAD);
-            targetZ.current = THREE.MathUtils.clamp(targetZ.current, SCROLL_END_Z, SCROLL_START_Z);
+            const pace = corridorState.pace ?? MAX_SPEED, lead = MAX_LEAD * pace / MAX_SPEED;
+            targetZ.current = THREE.MathUtils.clamp(targetZ.current, currentZ.current - lead, currentZ.current + lead);
+            targetZ.current = THREE.MathUtils.clamp(targetZ.current, corridorState.stopAt ?? SCROLL_END_Z, SCROLL_START_Z);
 
             // Smooth Z movement
-            [currentZ.current, velocityZ.current] = smoothDamp(currentZ.current, targetZ.current, velocityZ.current, dt);
+            [currentZ.current, velocityZ.current] = smoothDamp(currentZ.current, targetZ.current, velocityZ.current, dt, pace);
 
             // Auto-glance proximity check
             targetGlance.current = calculateGlance(currentZ.current, currentSegment.current);
@@ -376,11 +381,12 @@ const useInfiniteCamera = ({
 
             // Apply Z position to camera (only when scroll enabled)
             camera.position.z = currentZ.current;
-            camera.position.x = parallax.current.x;
+            const aside = wayRound(currentZ.current);
+            camera.position.x = parallax.current.x + aside;
             camera.position.y = 0.2 + parallax.current.y;
 
             // Look direction with glance + swipe glance
-            const lookX = parallax.current.x * 0.3 + glanceOffset.current * 3 + swipeGlance.current * 4;
+            const lookX = aside * 0.45 + parallax.current.x * 0.3 + glanceOffset.current * 3 + swipeGlance.current * 4;
 
             // BLEND-IN PHASE: Smoothly transition from saved rotation to lookAt
             if (blendInFrames.current > 0) {
@@ -474,8 +480,8 @@ const useInfiniteCamera = ({
             currentSegment.current = initSegment;
 
             // Sync parallax
-            parallax.current = { x: camera.position.x, y: camera.position.y - 0.2 };
-            targetParallax.current = { x: camera.position.x, y: camera.position.y - 0.2 };
+            parallax.current = { x: camera.position.x - wayRound(camera.position.z), y: camera.position.y - 0.2 };
+            targetParallax.current = { x: camera.position.x - wayRound(camera.position.z), y: camera.position.y - 0.2 };
 
             // Calculate "Ideal" glance for this position
             const initialGlance = calculateGlance(z, initSegment);

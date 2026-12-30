@@ -9,10 +9,10 @@ import { texturesOf } from './prepare';
  */
 export const PHONE = isTouchDevice();
 
-if (PHONE) {
-    const smaller = new Set(names);
-    THREE.DefaultLoadingManager.setURLModifier((url) => (smaller.has(url) ? `/phone${url}` : url));
-}
+const smaller = new Set(names);
+/** Where this device finds a picture. */
+export const addressOf = (url) => (PHONE && smaller.has(url) ? `/phone${url}` : url);
+if (PHONE) THREE.DefaultLoadingManager.setURLModifier(addressOf);
 
 /** Takes the pictures of everything under `root` off the GPU. One that is still in use is simply sent again. */
 export const release = (root) => {

@@ -1,0 +1,29 @@
+.guide-line {
+    position: fixed;
+    bottom: max(64px, calc(env(safe-area-inset-bottom) + 56px));
+    left: 50%;
+    z-index: 103;
+    width: min(680px, calc(100vw - 48px));
+    margin: 0;
+    color: #fff6ea;
+    font: 600 clamp(17px, 1.55vw, 23px)/1.4 Georgia, 'Times New Roman', serif;
+    text-align: center;
+    text-wrap: balance;
+    // an outline and soft shade instead of a box: readable on paper walls and on dark wood
+    text-shadow: 0 0 2px #3a1220, 0 0 3px #3a1220, 0 1px 3px #3a1220, 0 2px 14px rgba(30, 8, 16, 0.9), 0 0 30px rgba(30, 8, 16, 0.65);
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, 8px);
+    transition: opacity 0.35s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+
+    &.shown { opacity: 1; transform: translate(-50%, 0); }
+
+    // wide screens: below her feet, and up again while a hint stands there
+    @media (min-width: 900px) {
+        bottom: 26px;
+
+        body:has(.walk-hint) & { bottom: 64px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) { transition: none; }
+}

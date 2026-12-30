@@ -43,6 +43,22 @@
         &.finger::after { animation-direction: reverse; }
     }
 
+    &.door-hint {
+        z-index: 106;
+        animation-duration: 0.35s;
+        animation-delay: 0s;
+
+        i {
+            width: 14px;
+            height: 14px;
+            border-color: rgba(255, 210, 122, 0.3);
+            border-top-color: #ffd27a;
+            border-radius: 50%;
+            animation: door-hint-turn 0.9s linear infinite;
+            &::after { display: none; }
+        }
+    }
+
     @media (prefers-reduced-motion: reduce) {
         animation: none;
         i::after { animation: none; }
@@ -55,3 +71,4 @@
     30%, 60% { opacity: 1; }
     100% { opacity: 0; transform: translateY(8px); }
 }
+@keyframes door-hint-turn { to { transform: rotate(1turn); } }

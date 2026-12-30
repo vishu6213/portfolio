@@ -20,6 +20,21 @@ const nextFrame = async () => { do await frame(); while (rush.held); };
 export const rush = { on: false, held: false };
 const RUSH_BUDGET = 30;
 
+/**
+ * Waits until the GPU is through with what it was given. The clock of the page does not show that work: handed over too
+ * quickly it piles up, and the next big shape then has to wait for all of it, half a second in one frame.
+ */
+const settled = async (gl) => {
+    const context = gl.getContext(), fence = context.fenceSync?.(context.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!fence) return nextFrame();
+    context.flush();
+    for (let frames = 0; frames < 40; frames++) {
+        await nextFrame();
+        if (context.isContextLost() || context.getSyncParameter(fence, context.SYNC_STATUS) === context.SIGNALED) break;
+    }
+    context.deleteSync(fence);
+};
+
 /** Runs a generator a few milliseconds per frame and resolves with what it returns. */
 export const inSteps = async (steps) => {
     const pace = createPace(4);
@@ -37,14 +52,14 @@ export const inSteps = async (steps) => {
 const STRIP = 262144;                          // pixels sent to the GPU in one go
 const HEAVY_FRAME = 24;                        // ms; a frame this long means the device needs a breather
 let preparing = 0;                              // how many share the time of a frame
-const createPace = (budget) => {
+const createPace = (budget, gl) => {
     let start = performance.now(), sent = 0;
     return async (pixels = 0) => {
         sent += pixels;
         const calm = budget < 10 && !rush.on;
-        if (performance.now() - start < (rush.on ? RUSH_BUDGET : budget) / Math.max(1, preparing) && (!calm || sent < STRIP * 2)) return;
+        if (performance.now() - start < (rush.on ? RUSH_BUDGET : budget) / Math.max(1, preparing) && sent < STRIP * (rush.on ? 64 : calm ? 2 : 6)) return;
         const asked = performance.now();
-        await nextFrame();
+        if (gl && !rush.on) await settled(gl); else await nextFrame();
         if (calm && performance.now() - asked > HEAVY_FRAME) await nextFrame();
         start = performance.now();
         sent = 0;
@@ -160,7 +175,7 @@ export const queueTextureUploads = (gl) => {
         if (running) return;
         running = true;
         queueMicrotask(async () => {
-            const pace = createPace(3);
+            const pace = createPace(3, gl);
             while (queue.size) {
                 const batch = [...queue];
                 queue.clear();
@@ -199,6 +214,10 @@ const drawables = (root) => {
     return list;
 };
 
+/** Whether every picture under `root` is on the GPU. */
+export const picturesReady = (gl, root) => drawables(root).every((object) => [object.material].flat()
+    .every((material) => texturesOf(material).every((texture) => !needsUpload(gl, texture) && !sending.has(texture))));
+
 /** Draws a few objects into a single pixel, also hidden ones, so shapes and pipelines are on the GPU. */
 const firstDraw = (gl, scene, camera, root, objects) => {
     const hidden = [], culled = [];
@@ -230,6 +249,24 @@ const firstDraw = (gl, scene, camera, root, objects) => {
     }
 };
 
+/**
+ * How many objects from `from` on may be drawn first in one frame. The driver finishes a shader when something is drawn
+ * with it for the first time, and copies the shape then: so one new shader or one big shape at a time.
+ */
+const drawn = new WeakSet(), MANY_CORNERS = 60000;
+const together = (gl, objects, from, most) => {
+    let count = 0, corners = 0, fresh = 0;
+    for (const object of objects.slice(from, from + most)) {
+        const programs = [object.material].flat().map((material) => gl.properties.get(material).currentProgram).filter((program) => program && !drawn.has(program));
+        corners += object.geometry?.attributes.position?.count ?? 0;
+        fresh += programs.length;
+        if (count && (corners > MANY_CORNERS || (fresh > 1 && programs.length))) break;
+        programs.forEach((program) => drawn.add(program));
+        count++;
+    }
+    return count;
+};
+
 const kept = new WeakSet();
 /** Rooms are taken down and built again; their finished shaders stay for the next visit. */
 const keepPrograms = (gl) => gl.info.programs.forEach((program) => {
@@ -248,7 +285,7 @@ export const prepare = async (job) => {
     try { await prepareNow(job); } finally { preparing--; }
 };
 const prepareNow = async ({ gl, scene, camera, root, budget = 4, atOnce = 3, alive = () => true, onCompiled }) => {
-    const pace = createPace(budget);
+    const pace = createPace(budget, gl);
     const objects = drawables(root), materials = new Set(objects.flatMap((o) => o.material));
 
     for (const object of objects) {
@@ -265,10 +302,13 @@ const prepareNow = async ({ gl, scene, camera, root, budget = 4, atOnce = 3, ali
     if (!alive()) return;
     onCompiled?.();
     for (let i = 0, few; i < objects.length; i += few) {
-        few = budget < 10 && !rush.on ? 2 : 8;
+        few = rush.on ? 8 : together(gl, objects, i, budget < 10 ? 2 : 10);
         if (!alive()) return;
         firstDraw(gl, scene, camera, root, objects.slice(i, i + few).filter((o) => o.parent));
-        if (budget < 10 && !rush.on) await nextFrame(); else await pace();
+        if (rush.on) { await pace(); continue; }
+        const asked = performance.now();
+        await nextFrame();
+        if (performance.now() - asked > HEAVY_FRAME) await settled(gl);
     }
     keepPrograms(gl);
 };

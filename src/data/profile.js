@@ -1,7 +1,13 @@
 // Who this portfolio is about. The contact room, the quick view, the guide and the page's titles all read it from here.
 export const SITE = 'https://portfolio-umber-three-67.vercel.app';
 export const NAME = 'Vishvajeet Tiwari';
+export const FULL_NAME = 'Vishvajeet Kumar Tiwari';
+export const SHORT_NAME = 'Vishvajeet Kumar';           // as on LinkedIn
 export const ROLE = 'ServiceNow & AI Engineer';
+/** Google Search Console > Settings > Ownership > "HTML tag": paste only what stands in content="…". Empty: no tag. */
+export const GOOGLE_VERIFICATION = '';
+/** The day the words of this portfolio last really changed; the sitemap and Google's profile data say so. */
+export const UPDATED = '2026-12-30';
 
 export const CONTACTS = [
     { id: 'linkedin', label: 'LinkedIn', name: 'Professional profile', url: 'https://www.linkedin.com/in/vishvajeet-kumar6213/' },

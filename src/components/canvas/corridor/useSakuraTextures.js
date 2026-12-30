@@ -16,12 +16,14 @@ export const useSakuraTextures = (paths, wrap = []) => {
 };
 
 
-/** Loads pictures that hold measurements instead of colours, such as which way a surface faces. */
-export const useDataTextures = (paths) => {
+/** Loads pictures that hold measurements instead of colours, such as which way a surface faces. `tiles` lists the paths that repeat. */
+export const useDataTextures = (paths, tiles = []) => {
     const textures = useTexture(paths);
-    textures.forEach((texture) => {
-        if (texture.colorSpace === THREE.NoColorSpace) return;
+    textures.forEach((texture, i) => {
+        const wrap = tiles.includes(paths[i]) ? THREE.RepeatWrapping : texture.wrapS;
+        if (texture.colorSpace === THREE.NoColorSpace && texture.wrapS === wrap) return;
         texture.colorSpace = THREE.NoColorSpace;
+        if (texture.wrapS !== wrap) { texture.wrapS = texture.wrapT = wrap; texture.anisotropy = 8; }
         texture.needsUpdate = true;
     });
     return textures;

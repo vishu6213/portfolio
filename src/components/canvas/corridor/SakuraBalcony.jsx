@@ -349,19 +349,22 @@ export const SunlitFloor = ({ zStart, zEnd, spans }) => {
                 vec2 away = vWorld.xz - uHero.xy;
                 vec2 sunward = normalize(uSun.xz);
                 // a gap between the branches lets the sun fall on this spot
-                float pool = smoothstep(2.3, 0.5, length((away - vec2(0.55, -0.15)) * vec2(0.62, 1.25))) * uHero.z;
+                float pool = smoothstep(2.3, 0.5, length((away - vec2(0.60, -0.10)) * vec2(0.52, 0.95))) * uHero.z;
                 light = max(light, pool * (0.92 - 0.42 * smoothstep(0.15, 0.80, leaves)));
                 float behind = -dot(away, sunward);
                 float side = dot(away, vec2(sunward.y, -sunward.x));
                 float tall = behind * uSun.y / length(uSun.xz);
-                vec2 shape = vec2(0.42 + side / 1.26, 0.017 + tall / 2.36);
+                vec2 shape = vec2((side + 1.15) / 2.40, tall / 2.35);
                 float person = textureLod(uHeroShape, shape, 1.0 + behind * 0.75).r * step(0.0, shape.x) * step(shape.x, 1.0) * step(0.0, shape.y) * step(shape.y, 1.0);
                 light *= 1.0 - person * uHero.z * 0.92 * smoothstep(-0.10, 0.10, behind);
-                float feet = min(length((away - vec2(-0.29, 0.03)) * vec2(1.0, 1.5)), length((away - vec2(0.12, 0.03)) * vec2(1.0, 1.5)));
-                float contact = exp(-feet * feet * 26.0) * uHero.z;
+                // the dark room under the throne, under its feet, under his boots and at the tip of the sword
+                float under = length(max(abs(away - vec2(0.0, -0.08)) - vec2(0.56, 0.26), 0.0));
+                vec2 feet = vec2(abs(away.x) - 0.59, away.y - 0.25), tip = away - vec2(-0.555, 0.50);
+                vec2 stood = (vec2(abs(away.x) - 0.40, away.y - 0.50)) * vec2(1.3, 0.80);
+                float contact = max(0.95 * exp(-under * under * 30.0), max(0.9 * exp(-dot(stood, stood) * 60.0), max(0.8 * exp(-dot(feet, feet) * 110.0), 0.7 * exp(-dot(tip, tip) * 420.0)))) * uHero.z;
 
                 vec3 color = wood * mix(vec3(0.64, 0.57, 0.58), ${vec3(WINDOWS.sun)}, light);
-                color *= (1.0 - contact * 0.72) * (1.0 - person * uHero.z * 0.16);
+                color *= (1.0 - contact * 0.80) * (1.0 - person * uHero.z * 0.16);
 
                 // varnish: every board lies a hair differently and mirrors the balcony and the gold wall
                 vec3 eye = normalize(cameraPosition - vWorld);
@@ -390,6 +393,7 @@ export const SunlitFloor = ({ zStart, zEnd, spans }) => {
                 // light gets lost where floor and wall meet
                 color *= mix(0.50, 1.0, smoothstep(0.0, 0.42, 3.5 - abs(vWorld.x)));
 
+                color *= 1.0 - contact * 0.45;
                 gl_FragColor = vec4(color, 1.0);
                 #include <fog_fragment>
                 #include <colorspace_fragment>

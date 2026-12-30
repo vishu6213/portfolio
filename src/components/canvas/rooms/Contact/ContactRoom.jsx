@@ -1,4 +1,4 @@
-import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { use, useCallback, useEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { PositionalAudio, useGLTF, useTexture } from '@react-three/drei';
 import * as THREE from 'three';
@@ -7,10 +7,10 @@ import { useAchievements } from '../../../../context/AchievementsContext';
 import { useAudio } from '../../../../context/AudioManager';
 import { CONTACT_TEXTURES } from '../../../../config/texturePreloadList';
 import { isTouchDevice } from '../../../../utils/deviceDetect';
-import { MOORINGS, createHarbour, harbourSteps } from './harbour/createHarbour';
+import { MOORINGS, harbourSteps } from './harbour/createHarbour';
 import { WATER_Y } from './harbour/harbourShaders';
 import { SIGN } from './harbour/harbourModels';
-import { inSteps } from '../../../../utils/gpu/prepare';
+import { inSteps, picturesReady, shadersReady } from '../../../../utils/gpu/prepare';
 import { CONTACTS, openContact } from '../../../../data/profile';
 
 const BOULDER = '/models/sakura-gate/boulder.glb';
@@ -38,12 +38,16 @@ const plan = (textures, boulder) => {
 const ContactRoom = (props) => {
     const textures = useTexture(CONTACT_TEXTURES);
     const boulder = useGLTF(BOULDER);
-    // ahead of the visit there is time to build it without holding anything up
-    if (props.isWarmup) use(building ??= inSteps(harbourSteps(plan(textures, boulder))).then((done) => { harbour ??= done; }));
-    return <Harbour {...props} textures={textures} boulder={boulder} />;
+    return <Building {...props} textures={textures} boulder={boulder} />;
 };
 
-const Harbour = ({ showRoom, onReady, isExiting, isWarmup, textures, boulder }) => {
+/** Builds it piece by piece behind the closed door, so nothing is held up. (Not in ContactRoom: React fails on use() beside loading hooks.) */
+const Building = ({ textures, boulder, ...props }) => {
+    if (!harbour) use(building ??= inSteps(harbourSteps(plan(textures, boulder))).then((done) => { harbour ??= done; }));
+    return <Harbour {...props} />;
+};
+
+const Harbour = ({ showRoom, onReady, isExiting }) => {
     const { gl, camera, size } = useThree();
     const { isTeleporting } = useScene();
     const { showTutorial, unlockAchievement, hidePopup } = useAchievements();
@@ -56,24 +60,23 @@ const Harbour = ({ showRoom, onReady, isExiting, isWarmup, textures, boulder }) 
     const frames = useRef(0);
     const popupTimer = useRef();
 
-    const world = useMemo(() => {
-        harbour ??= createHarbour(plan(textures, boulder));
-        return harbour;
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- built once, from textures that stay
-    }, []);
+    const world = harbour;
 
     const moorings = size.width / size.height < NARROW ? MOORINGS.narrow : MOORINGS.wide;
     useEffect(() => { world.moor(moorings); }, [world, moorings]);
+    // drawn at once, the reflection would stop the page until the driver is through with its shaders and pictures
+    const mirror = useRef('waiting');
     useEffect(() => {
-        if (!isWarmup) { world.arrive(); return undefined; }
-        world.compileMirror(gl);
-        return () => world.renderMirror(gl, camera);                          // everything is ready by then: its first drawing is the slow one
-    }, [world, gl, camera, isWarmup]);
+        let alive = true;
+        world.arrive();
+        world.compileMirror(gl).then(() => shadersReady(gl)).then(() => { if (alive) mirror.current = 'compiled'; });
+        return () => { alive = false; };
+    }, [world, gl]);
     useEffect(() => { sound.current?.setVolume?.(volume); }, [volume]);
     useEffect(() => { if (isExiting || isTeleporting) hidePopup(); }, [isExiting, isTeleporting, hidePopup]);
     useEffect(() => () => { clearTimeout(popupTimer.current); document.body.style.cursor = 'auto'; }, []);
 
-    const active = showRoom && !isWarmup && !isExiting;
+    const active = showRoom && !isExiting;
     const point = useCallback((index) => {
         setHovered(index);
         document.body.style.cursor = index < 0 ? 'auto' : 'pointer';
@@ -94,12 +97,13 @@ const Harbour = ({ showRoom, onReady, isExiting, isWarmup, textures, boulder }) 
     };
 
     useFrame(({ clock, pointer }, delta) => {
-        if (isWarmup) return;
         const dt = Math.min(delta, 0.05), place = root.current.position;
         const sway = isExiting ? 0 : 1;
         place.x = THREE.MathUtils.damp(place.x, EYE[0] - pointer.x * 0.24 * sway, 2.5, dt);
         place.y = THREE.MathUtils.damp(place.y, EYE[1] - pointer.y * 0.09 * sway, 2.5, dt);
         world.update({ time: clock.elapsedTime + 40, dt, hovered: active ? hovered : -1 });
+        if (mirror.current === 'compiled' && picturesReady(gl, world.group)) mirror.current = 'ready';
+        if (mirror.current !== 'ready') return;
         world.renderMirror(gl, camera);
 
         if (frames.current > FRAMES_TO_WAIT) return;
@@ -138,18 +142,16 @@ const Harbour = ({ showRoom, onReady, isExiting, isWarmup, textures, boulder }) 
                         <planeGeometry args={[80, 36]} />
                     </mesh>
                 )}
-                {!isWarmup && (
-                    <PositionalAudio
-                        ref={sound}
-                        url="/sounds/szummorza.mp3"
-                        distanceModel="exponential"
-                        refDistance={SEA_SOUND.distance}
-                        rolloffFactor={SEA_SOUND.rolloff}
-                        loop
-                        autoplay
-                        volume={volume}
-                    />
-                )}
+                <PositionalAudio
+                    ref={sound}
+                    url="/sounds/szummorza.mp3"
+                    distanceModel="exponential"
+                    refDistance={SEA_SOUND.distance}
+                    rolloffFactor={SEA_SOUND.rolloff}
+                    loop
+                    autoplay
+                    volume={volume}
+                />
             </group>
         </group>
     );

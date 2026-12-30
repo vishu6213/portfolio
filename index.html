@@ -31,21 +31,21 @@
     #garden-still::after { background: #fff; box-shadow: none; transform: scaleX(var(--ready, .06)); transform-origin: left; transition: transform 1.1s cubic-bezier(.2, .7, .2, 1); }
     [data-daytime='night'] #garden-still { background-color: #0b1530; }
   </style>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <noscript><style>#garden-still { display: none; } .page-text { max-width: 44rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.6 sans-serif; }</style></noscript>
+  <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/favicon.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
   <!-- Primary SEO Meta Tags -->
   <title>Vishvajeet Tiwari — ServiceNow &amp; AI Engineer</title>
   <meta name="description"
     content="Portfolio of Vishvajeet Tiwari, ServiceNow &amp; AI Engineer: AI agents, RAG systems and modern web apps, shown in an interactive 3D Japanese garden." />
-  <meta name="keywords"
-    content="Vishvajeet Tiwari, Vishvajeet Kumar, ServiceNow, AI engineer, generative AI, RAG, LLM, React, frontend development, SEO website, performance optimization, digital products" />
   <meta name="author" content="Vishvajeet Tiwari" />
-  <meta name="robots" content="index, follow" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
   <link rel="canonical" href="https://portfolio-umber-three-67.vercel.app/" />
 
   <!-- Open Graph / Facebook -->
-  <meta property="og:type" content="website" />
+  <meta property="og:type" content="profile" />
   <meta property="og:title" content="Vishvajeet Tiwari — ServiceNow &amp; AI Engineer" />
   <meta property="og:description"
     content="Portfolio of Vishvajeet Tiwari, ServiceNow &amp; AI Engineer: AI agents, RAG systems and modern web apps, shown in an interactive 3D Japanese garden." />
@@ -64,41 +64,13 @@
   <meta name="twitter:description"
     content="Portfolio of Vishvajeet Tiwari, ServiceNow &amp; AI Engineer: AI agents, RAG systems and modern web apps, shown in an interactive 3D Japanese garden." />
 
-  <!-- Preconnect for Google Fonts performance -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-
-  <!-- JSON-LD Structured Data Schema (SEO) -->
-  <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "Person",
-            "@id": "https://portfolio-umber-three-67.vercel.app/#person",
-            "name": "Vishvajeet Tiwari",
-            "jobTitle": "ServiceNow & AI Engineer",
-            "description": "ServiceNow & AI Engineer building AI agents, RAG systems and modern web apps.",
-            "url": "https://portfolio-umber-three-67.vercel.app",
-            "sameAs": ["https://www.linkedin.com/in/vishvajeet-kumar6213/", "https://github.com/vishu6213", "https://www.instagram.com/vi5hu"]
-          },
-          {
-            "@type": "WebSite",
-            "@id": "https://portfolio-umber-three-67.vercel.app/#website",
-            "url": "https://portfolio-umber-three-67.vercel.app",
-            "name": "Vishvajeet Tiwari Portfolio",
-            "publisher": {
-              "@id": "https://portfolio-umber-three-67.vercel.app/#person"
-            }
-          }
-        ]
-      }
-    </script>
+  <!-- Who this is about; title, descriptions, this and the text in #root are filled in by src/seo/plugin.js -->
+  <script type="application/ld+json"></script>
 </head>
 
 <body>
   <div id="garden-still" aria-hidden="true"></div>
-  <div id="root"></div>
+  <div id="root"></div><!-- /root -->
   <script type="module" src="/src/main.jsx"></script>
 </body>
 

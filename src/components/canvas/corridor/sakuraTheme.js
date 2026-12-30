@@ -36,9 +36,7 @@ export const SAKURA = {
     crane: tex('crane'),
     shaft: tex('shaft'),
     hero: {
-        body: tex('hero_body'),
-        jeans: tex('hero_jeans'),
-        tassel: tex('hero_tassel'),
+        head: tex('hero_head'),
         blink: tex('hero_blink'),
     },
     doors: {
@@ -70,9 +68,8 @@ export const REAL = {
     trees: real('trees'),
     branch: real('branch'),
     petal: real('petal'),
-    heroBodyNormal: real('hero_body_n'),
-    heroJeansNormal: real('hero_jeans_n'),
-    heroShadow: real('hero_shadow'),
+    heroDetail: real('hero_detail'),
+    heroShadow: real('hero_throne_shadow'),
 };
 
 // Camera limits while scrolling: where the entrance leaves the visitor, and just before the closed end gate.
@@ -87,8 +84,10 @@ export const DOORWAY_REF = 1;
 
 // insideDoor: set while the camera is behind a doorway, so the corridor can rest until it comes back out
 // cameraTaken: a door, the end gate or a teleport is moving the camera
+// stopAt: the visitor cannot walk past this place for now (the guide is greeting them)
+// pace: fastest walk while the guide leads, in units per second
 // warming: shaders are being prepared, nothing may be drawn yet
-export const corridorState = { insideDoor: null, cameraTaken: false, warming: false };
+export const corridorState = { insideDoor: null, cameraTaken: false, warming: false, stopAt: null, pace: null };
 
 // Direction towards the sun, seen from the floor: it shines in through the balcony on the left
 export const SUN = [-1, 0.54, 0.3];

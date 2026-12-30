@@ -1,0 +1,3 @@
+man-1, throne-1: made for this site (armour and throne modelled in Python, cloth simulation, light and wind recorded in Blender).
+The figure under the clothes and the hands come from the MakeHuman base mesh, CC0,
+https://github.com/makehumancommunity/mpfb2

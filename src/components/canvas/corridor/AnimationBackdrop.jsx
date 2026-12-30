@@ -1,6 +1,9 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { PHONE } from '../../../utils/gpu/phone';
+
+const LONGEST_WAIT = 12000;            // ms; after that the ink covers the rest
 
 const vertexShader = /* glsl */`
 varying vec3 vDir;
@@ -22,7 +25,7 @@ void main() {
     #include <colorspace_fragment>
 }`;
 
-/** Moving ink behind the door during the camera flight. */
+/** Moving ink behind the door during the camera flight. The door opens once the page of the animation is running. */
 const AnimationBackdrop = ({ onReady }) => {
     const material = useMemo(() => new THREE.ShaderMaterial({
         vertexShader, fragmentShader, side: THREE.BackSide, toneMapped: false,
@@ -30,7 +33,16 @@ const AnimationBackdrop = ({ onReady }) => {
     }), []);
     useEffect(() => () => material.dispose(), [material]);
     useFrame((_, dt) => { material.uniforms.time.value += dt; });
-    useEffect(() => { onReady?.(); }, [onReady]);
+    const ready = useRef(onReady);
+    ready.current = onReady;
+    useEffect(() => {
+        if (PHONE || window.studioLive) { ready.current?.(); return undefined; }     // a phone starts it during the visit
+        const go = () => ready.current?.();
+        window.addEventListener('studio-live', go, { once: true });
+        window.dispatchEvent(new Event('studio-needed'));
+        const timer = setTimeout(go, LONGEST_WAIT);
+        return () => { clearTimeout(timer); window.removeEventListener('studio-live', go); };
+    }, []);
 
     return (
         <mesh material={material} position={[0, 0.6, -8]} renderOrder={-5}>

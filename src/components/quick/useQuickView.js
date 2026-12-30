@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 const PATH = '/quick';
 // Read before the scene writes its own address over it
-const startsOpen = window.location.pathname.replace(/\/+$/, '') === PATH;
+export const startsOpen = window.location.pathname.replace(/\/+$/, '') === PATH;
 
 /** The quick view has its own address, /quick, so it can be sent to someone; the browser's back button closes it. */
 export const useQuickView = () => {

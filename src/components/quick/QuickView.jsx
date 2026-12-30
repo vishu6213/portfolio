@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { EXPERIENCE, NAME, ROLE, contact, openContact } from '../../data/profile';
+import { EXPERIENCE, FULL_NAME, NAME, ROLE, contact, openContact } from '../../data/profile';
 import { GALLERY_PROJECTS } from '../../data/galleryProjects';
 import { CERTIFICATES } from '../canvas/rooms/About/story/certificates';
 import { LOGOS } from '../canvas/rooms/About/story/skillLogos';
@@ -23,7 +23,7 @@ const TITLES = [
 ];
 const credentials = certificates.find(({ label }) => label.startsWith('ServiceNow'))?.url;
 const FACTS = [['2024', 'in AI since'], [GALLERY_PROJECTS.length, 'projects'], [certificates.length, 'certificates']];
-const ABOUT = 'I am a ServiceNow and AI engineer who likes to see ideas through. I build agents that finish a task instead of just talking about it, assistants that answer from your own documents, and ServiceNow applications that take routine work off people’s hands. Then I give them an interface people enjoy using.';
+const ABOUT = `I am ${FULL_NAME}, a ServiceNow and AI engineer who likes to see ideas through. I build agents that finish a task instead of just talking about it, assistants that answer from your own documents, and ServiceNow applications that take routine work off people’s hands. Then I give them an interface people enjoy using.`;
 const LINKS = [['about', 'About'], ['skills', 'Skills'], ['work', 'Work'], ['contact', 'Contact']];
 
 const Logo = ({ logo, colour }) => {
@@ -100,7 +100,7 @@ const Skills = ({ page }) => {
                         </div>
                     ))}
                 </div>
-                <div className="skill-stage"><Stage scroller={page} load={loadBalls} /></div>
+                <div className="skill-stage"><Stage scroller={page} load={loadBalls} ahead={1800} /></div>
             </div>
         </section>
     );
@@ -121,7 +121,7 @@ const QuickView = ({ onClose }) => {
     }, []);
     const keys = (event) => {
         event.stopPropagation();                                  // the garden behind also listens to the arrows and to Enter
-        if (event.key === 'Escape') onClose();
+        if (event.key === 'Escape') onClose?.();
         if (event.key !== 'Tab') return;
         const stops = page.current.querySelectorAll('a[href], button'), last = stops[stops.length - 1];
         if (event.shiftKey ? document.activeElement === stops[0] || document.activeElement === page.current : document.activeElement === last) {
@@ -133,10 +133,10 @@ const QuickView = ({ onClose }) => {
 
     return (
         <div className="quick-view" ref={page} role="dialog" aria-modal="true" aria-label={`${NAME}, quick view`} tabIndex={-1} onKeyDown={keys} onWheel={still} onTouchStart={still} onTouchMove={still} onPointerDown={still}>
-            <button type="button" className="quick-close" aria-label="Close, back to the 3D portfolio" onClick={onClose}>
+            {onClose && <button type="button" className="quick-close" aria-label="Close, back to the 3D portfolio" onClick={onClose}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
                 <span>3D portfolio</span>
-            </button>
+            </button>}
 
             <header>
                 <HeroCanvas scroller={page} />
@@ -163,7 +163,7 @@ const QuickView = ({ onClose }) => {
                 </div>
 
                 <section className="quick-about" id="quick-about">
-                    <Stage scroller={page} load={loadProps} />
+                    <Stage scroller={page} load={loadProps} ahead={2600} />
                     <Heading>About me</Heading>
                     <p aria-label={ABOUT}><span aria-hidden="true">{ABOUT.split(' ').map((word, i, all) => <span key={i} style={{ '--at': `${(i / all.length) * 100}%` }}>{word} </span>)}</span></p>
                     <a className="quick-big" data-magnet href={contact('message').url} onClick={write}>Email me</a>
